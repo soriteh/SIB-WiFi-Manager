@@ -22,55 +22,60 @@ function formatDuration(seconds: number | null): string {
   const days = Math.floor(seconds / 86400);
   const hours = Math.floor((seconds % 86400) / 3600);
   const minutes = Math.floor((seconds % 3600) / 60);
-  if (days) return `${days} j ${hours ? `${hours} h` : ""}`.trim();
-  if (hours) return `${hours} h ${minutes ? `${minutes} min` : ""}`.trim();
-  return `${minutes} min`;
+  if (days) return (days + " j " + (hours ? hours + " h" : "")).trim();
+  if (hours) return (hours + " h " + (minutes ? minutes + " min" : "")).trim();
+  return minutes + " min";
 }
 
 function formatDataLimit(bytes: number | null): string {
   if (!bytes || bytes <= 0) return "Selon le forfait";
   const gb = bytes / 1024 ** 3;
-  return gb >= 1 ? `${gb.toFixed(1)} Go` : `${(bytes / 1024 ** 2).toFixed(0)} Mo`;
+  return gb >= 1 ? gb.toFixed(1) + " Go" : Math.round(bytes / 1024 ** 2) + " Mo";
 }
 
 export default function TicketClaimPage() {
   const tokenRef = useRef<string | null>(null);
-  const requestRef = useRef<Promise<Response> | null>(null);
-  const [status, setStatus] = useState<"loading" | "success" | "invalid" | "error" | "missing">("loading");
+  const claimingRef = useRef(false);
+  const [status, setStatus] = useState<"loading" | "ready" | "success" | "invalid" | "error" | "missing">("loading");
   const [result, setResult] = useState<ClaimResponse | null>(null);
-  const [copied, se  useEffect(() => {
+  const [copied, setCopied] = useState("");
+  const [copyError, setCopyError] = useState("");
+
+  useEffect(() => {
     if (tokenRef.current === null) {
       const params = new URLSearchParams(window.location.hash.replace(/^#/, ""));
       tokenRef.current = params.get("token") ?? "";
-      // Remove the one-time secret from browser history before making any network request.
+      // Remove the one-time secret from browser history immediately.
       window.history.replaceState(null, "", window.location.pathname + window.location.search);
     }
-
-    const token = tokenRef.current ?? "";
-    if (!/^[A-Za-z0-9_-]{40,60}$/.test(token)) {
+    if (!/^[A-Za-z0-9_-]{40,60}$/.test(tokenRef.current ?? "")) {
       setStatus("missing");
-      return;
+    } else {
+      // Require an explicit customer click. Link scanners and browser prefetchers must not consume the token.
+      setStatus("ready");
     }
+  }, []);
 
-    // Reuse the in-flight request during React StrictMode's development effect replay.
-    if (!requestRef.current) {
-      requestRef.current = fetch(`${API_BASE}/api/v1/ticket-delivery/claim`, {
+  async function claimTickets() {
+    const token = tokenRef.current ?? "";
+    if (claimingRef.current || !/^[A-Za-z0-9_-]{40,60}$/.test(token)) return;
+    claimingRef.current = true;
+    setStatus("loading");
+    try {
+      const response = await fetch(API_BASE + "/api/v1/ticket-delivery/claim", {
         method: "POST",
         headers: { "Content-Type": "application/json", "Cache-Control": "no-store" },
         body: JSON.stringify({ token }),
         cache: "no-store",
         credentials: "omit",
       });
-    }
-
-    void requestRef.current.then(async response => {
       const body = await response.json().catch(() => ({}));
       if (!response.ok) {
         if (response.status === 400 || response.status === 410) {
           setStatus("invalid");
           return;
         }
-        throw new Error(typeof body.error === "string" ? body.error : "DELIVERY_REQUEST_FAILED");
+        throw new Error("DELIVERY_REQUEST_FAILED");
       }
       if (!Array.isArray(body.tickets) || body.tickets.length === 0) {
         setStatus("invalid");
@@ -78,13 +83,13 @@ export default function TicketClaimPage() {
       }
       setResult(body as ClaimResponse);
       setStatus("success");
-    }).catch(() => setStatus("error"));
-  }, []);
-
-setStatus("error");
-    });
-    return () => controller.abort();
-  }, []);
+    } catch {
+      setStatus("error");
+    } finally {
+      claimingRef.current = false;
+      tokenRef.current = null;
+    }
+  }
 
   async function copy(value: string, key: string) {
     setCopyError("");
@@ -109,7 +114,17 @@ setStatus("error");
           <section className="claim-state">
             <LoaderCircle className="spin" size={30}/>
             <h1>Récupération de vos tickets</h1>
-            <p>Vérification sécurisée de votre lien. Veuillez patienter et ne fermez pas cette page.</p>
+            <p>Vérification sécurisée de votre demande. Veuillez patienter.</p>
+          </section>
+        )}
+
+        {status === "ready" && (
+          <section className="claim-state">
+            <ShieldCheck size={32}/>
+            <h1>Votre lien est prêt</h1>
+            <p>Appuyez sur le bouton ci-dessous pour récupérer vos tickets Wi-Fi. Le lien ne sera consommé qu'à cette étape.</p>
+            <button className="claim-action" onClick={() => void claimTickets()}><Ticket size={16}/> Récupérer mes tickets</button>
+            <small className="claim-expiry">Lien à usage unique · Durée de validité : 30 minutes</small>
           </section>
         )}
 
@@ -133,7 +148,7 @@ setStatus("error");
           <section className="claim-state">
             <AlertCircle size={32}/>
             <h1>Récupération indisponible</h1>
-            <p>Le service ne peut pas traiter votre demande pour le moment. Réessayez plus tard ou contactez l'assistance en indiquant votre référence de paiement.</p>
+            <p>Le service ne peut pas traiter votre demande pour le moment. Le lien peut avoir été consommé si la connexion a été interrompue. Contactez l'assistance avec votre référence de paiement.</p>
           </section>
         )}
 
@@ -151,12 +166,12 @@ setStatus("error");
                   <div className="claim-ticket-head"><span><Ticket size={16}/> TICKET WI-FI</span><small>#{String(index + 1).padStart(2, "0")}</small></div>
                   <div className="claim-voucher">{ticket.voucherCode}</div>
                   <div className="claim-credentials">
-                    <div><small>Nom d'utilisateur</small><b>{ticket.username}</b><button onClick={() => void copy(ticket.username, `u-${index}`)} aria-label="Copier le nom d'utilisateur">{copied === `u-${index}` ? <Check size={14}/> : <Clipboard size={14}/>}</button></div>
-                    <div><small>Mot de passe</small><b>{ticket.password}</b><button onClick={() => void copy(ticket.password, `p-${index}`)} aria-label="Copier le mot de passe">{copied === `p-${index}` ? <Check size={14}/> : <Clipboard size={14}/>}</button></div>
+                    <div><small>Nom d'utilisateur</small><b>{ticket.username}</b><button onClick={() => void copy(ticket.username, "u-" + index)} aria-label="Copier le nom d'utilisateur">{copied === "u-" + index ? <Check size={14}/> : <Clipboard size={14}/>}</button></div>
+                    <div><small>Mot de passe</small><b>{ticket.password}</b><button onClick={() => void copy(ticket.password, "p-" + index)} aria-label="Copier le mot de passe">{copied === "p-" + index ? <Check size={14}/> : <Clipboard size={14}/>}</button></div>
                   </div>
                   <div className="claim-ticket-meta"><span>Durée <b>{formatDuration(ticket.durationSeconds)}</b></span><span>Volume <b>{formatDataLimit(ticket.dataLimitBytes)}</b></span></div>
-                  <button className="claim-copy-all" onClick={() => void copy(`Code : ${ticket.voucherCode}\nUtilisateur : ${ticket.username}\nMot de passe : ${ticket.password}`, `all-${index}`)}>
-                    {copied === `all-${index}` ? <Check size={14}/> : <Clipboard size={14}/>} {copied === `all-${index}` ? "Copié" : "Copier le ticket"}
+                  <button className="claim-copy-all" onClick={() => void copy("Code : " + ticket.voucherCode + "\nUtilisateur : " + ticket.username + "\nMot de passe : " + ticket.password, "all-" + index)}>
+                    {copied === "all-" + index ? <Check size={14}/> : <Clipboard size={14}/>} {copied === "all-" + index ? "Copié" : "Copier le ticket"}
                   </button>
                 </article>
               ))}
