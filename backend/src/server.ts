@@ -19,6 +19,9 @@ app.use(cors({ origin: process.env.CORS_ORIGIN?.split(",") ?? false }));
 // Mount signed raw-body webhooks before express.json; signature checks require exact bytes.
 app.use("/webhooks", monerailsWebhookRouter);
 app.use("/webhooks", chapChapPayWebhookRouter);
+// Vercel catch-all functions are mounted below /api.
+app.use("/api/webhooks", monerailsWebhookRouter);
+app.use("/api/webhooks", chapChapPayWebhookRouter);
 app.use(express.json({ limit: "1mb" }));
 
 app.get("/health", (_req, res) => {
@@ -31,8 +34,17 @@ app.use("/api/v1", ticketRouter);
 app.use("/api/v1", onlineSalesRouter);
 app.use("/api/v1", ticketDeliveryRouter);
 app.use("/internal/jobs", internalJobsRouter);
+app.use("/api/internal/jobs", internalJobsRouter);
+app.get("/api/health", (_req, res) => {
+  res.status(200).json({ service: "sib-wifi-manager-api", status: "ok", timestamp: new Date().toISOString() });
+});
 app.use((_req, res) => res.status(404).json({ error: "NOT_FOUND" }));
 
-app.listen(port, () => {
-  console.log(`SIB WiFi Manager API listening on port ${port}`);
-});
+export default app;
+
+// Vercel invokes the exported Express app as a serverless function.
+if (process.env.VERCEL !== "1") {
+  app.listen(port, () => {
+    console.log(`SIB WiFi Manager API listening on port ${port}`);
+  });
+}
