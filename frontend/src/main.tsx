@@ -4,7 +4,7 @@ import AuthGate from "./AuthGate";
 import TicketClaimPage from "./TicketClaimPage";
 import "./styles.css";
 
-const isPublicTicketClaim = window.location.pathname.replace(/\\/+$/, "") === "/ticket-claim";
+const isPublicTicketClaim = window.location.pathname.replace(/\/+$/, "") === "/ticket-claim";
 
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
