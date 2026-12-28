@@ -4,7 +4,7 @@ alter table public.ticket_delivery_notifications
   drop constraint if exists ticket_delivery_notifications_status_check;
 alter table public.ticket_delivery_notifications
   add constraint ticket_delivery_notifications_status_check
-  check (status in ('pending','processing','submitted','delivered','failed','dead_letter','expired'));
+  check (status in ('pending','processing','submitted','delivered','sent','failed','dead_letter','expired'));
 alter table public.ticket_delivery_notifications
   add column if not exists lease_until timestamptz,
   add column if not exists next_attempt_at timestamptz not null default now(),
