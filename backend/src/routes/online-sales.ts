@@ -129,7 +129,7 @@ router.post("/ticket-orders", async (req, res) => {
             idempotencyKey,
           });
       if (collection.client_reference !== intent.id || collection.amount !== Number(intent.amount_gnf)
-          || collection.currency !== "GNF") throw new Error("MONERAILS_COLLECTION_MISMATCH");
+          || collection.currency !== "GNF" || collection.livemode !== (process.env.MONERAIL_LIVEMODE === "true")) throw new Error("MONERAILS_COLLECTION_MISMATCH");
       if (!intent.provider_reference) {
         const { error: saveError } = await admin.from("payment_intents")
           .update({ provider_reference: collection.id, updated_at: new Date().toISOString() })
