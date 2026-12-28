@@ -1,22 +1,44 @@
 import { FormEvent, useEffect, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
-import { ArrowRight, LoaderCircle, LockKeyhole, ShieldCheck, Wifi } from "lucide-react";
+import { ArrowRight, LoaderCircle, LockKeyhole, ShieldCheck, UserPlus, Wifi } from "lucide-react";
 import App from "./App";
 import { supabase, supabaseConfigured } from "./lib/supabase";
+
+const apiBase = import.meta.env.VITE_API_BASE_URL?.trim();
+
+async function bootstrapWorkspace(session: Session, workspaceName: string, phone: string) {
+  if (!apiBase) throw new Error("API non configurée. Contactez l'administrateur de la plateforme.");
+  const response = await fetch(apiBase.replace(/\/$/, "") + "/api/v1/workspaces/bootstrap", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: "Bearer " + session.access_token },
+    body: JSON.stringify({ workspaceName, phone }),
+  });
+  const payload = await response.json().catch(() => ({})) as { error?: string };
+  if (!response.ok) {
+    const messages: Record<string, string> = {
+      EMAIL_NOT_VERIFIED: "Vérifiez d'abord votre adresse e-mail, puis reconnectez-vous.",
+      WORKSPACE_BOOTSTRAP_NOT_CONFIGURED: "Le service de création d'espace n'est pas encore configuré.",
+      WORKSPACE_CREATION_FAILED: "La création de votre espace a échoué. Réessayez plus tard.",
+    };
+    throw new Error(messages[payload.error ?? ""] ?? "Impossible de créer votre espace.");
+  }
+}
 
 export default function AuthGate() {
   const [session, setSession] = useState<Session | null>(null);
   const [checking, setChecking] = useState(true);
+  const [mode, setMode] = useState<"login" | "signup">("login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [fullName, setFullName] = useState("");
+  const [workspaceName, setWorkspaceName] = useState("");
+  const [phone, setPhone] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
 
   useEffect(() => {
-    if (!supabase) {
-      setChecking(false);
-      return;
-    }
+    if (!supabase) { setChecking(false); return; }
     let alive = true;
     supabase.auth.getSession().then(({ data, error: sessionError }) => {
       if (!alive) return;
@@ -28,19 +50,47 @@ export default function AuthGate() {
       setSession(nextSession);
       setChecking(false);
     });
-    return () => {
-      alive = false;
-      subscription.unsubscribe();
-    };
+    return () => { alive = false; subscription.unsubscribe(); };
   }, []);
 
   async function signIn(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!supabase) return;
-    setBusy(true);
-    setError("");
-    const { error: signInError } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
+    setBusy(true); setError(""); setNotice("");
+    const { data, error: signInError } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
     if (signInError) setError(signInError.message);
+    else if (data.session) {
+      const name = String(data.session.user.user_metadata?.workspace_name ?? "");
+      if (name) {
+        try { await bootstrapWorkspace(data.session, name, String(data.session.user.user_metadata?.phone ?? "")); }
+        catch (cause) { setError(cause instanceof Error ? cause.message : "Initialisation de l'espace impossible."); }
+      }
+    }
+    setBusy(false);
+  }
+
+  async function signUp(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!supabase) return;
+    if (password.length < 8) { setError("Le mot de passe doit contenir au moins 8 caractères."); return; }
+    setBusy(true); setError(""); setNotice("");
+    const { data, error: signupError } = await supabase.auth.signUp({
+      email: email.trim().toLowerCase(),
+      password,
+      options: { data: { full_name: fullName.trim(), workspace_name: workspaceName.trim(), phone: phone.trim() } },
+    });
+    if (signupError) {
+      setError(signupError.message);
+    } else if (data.session) {
+      try {
+        await bootstrapWorkspace(data.session, workspaceName.trim(), phone.trim());
+        setNotice("Votre compte et votre espace indépendant sont créés.");
+      } catch (cause) {
+        setError(cause instanceof Error ? cause.message : "Initialisation de l'espace impossible.");
+      }
+    } else {
+      setNotice("Compte créé. Consultez votre boîte e-mail et confirmez votre adresse. Vous pourrez ensuite vous connecter pour finaliser la création de votre espace.");
+    }
     setBusy(false);
   }
 
@@ -52,55 +102,43 @@ export default function AuthGate() {
     setBusy(false);
   }
 
-  if (checking) {
-    return <div className="auth-screen"><div className="auth-loading"><LoaderCircle className="spin" size={24}/> Vérification de la session sécurisée…</div></div>;
-  }
+  if (checking) return <div className="auth-screen"><div className="auth-loading"><LoaderCircle className="spin" size={24}/> Vérification de la session sécurisée…</div></div>;
 
   if (!supabaseConfigured) {
-    return (
-      <div className="auth-screen">
-        <div className="auth-card setup-card">
-          <div className="auth-brand"><div className="auth-mark">S<span>i</span>B</div><div><b>SIB WiFi Manager</b><small>INNOVER • DÉVELOPPER • CONNECTER</small></div></div>
-          <div className="auth-icon"><LockKeyhole size={22}/></div>
-          <h1>Connexion à Supabase requise</h1>
-          <p>L'authentification est prête dans le code, mais le projet Supabase dédié à SIB WiFi Manager n'est pas encore configuré.</p>
-          <div className="env-instructions"><b>À configurer dans <code>frontend/.env</code></b><pre>VITE_SUPABASE_URL=https://VOTRE_PROJET.supabase.co{"\n"}VITE_SUPABASE_ANON_KEY=VOTRE_CLE_PUBLISHABLE</pre></div>
-          <div className="auth-foot"><ShieldCheck size={15}/> La clé service_role ne doit jamais être placée dans le frontend.</div>
-        </div>
-      </div>
-    );
+    return <div className="auth-screen"><div className="auth-card setup-card">
+      <div className="auth-brand"><div className="auth-mark">S<span>i</span>B</div><div><b>SIB WiFi Manager</b><small>INNOVER • DÉVELOPPER • CONNECTER</small></div></div>
+      <div className="auth-icon"><LockKeyhole size={22}/></div><h1>Connexion à Supabase requise</h1>
+      <p>L'authentification Supabase doit être configurée pour activer les comptes.</p>
+      <div className="env-instructions"><b>À configurer dans <code>frontend/.env</code></b><pre>VITE_SUPABASE_URL=https://VOTRE_PROJET.supabase.co{"\n"}VITE_SUPABASE_ANON_KEY=VOTRE_CLE_PUBLISHABLE</pre></div>
+      <div className="auth-foot"><ShieldCheck size={15}/> La clé secrète Supabase ne doit jamais être placée dans le frontend.</div>
+    </div></div>;
   }
 
   if (!session) {
-    return (
-      <div className="auth-screen">
-        <div className="auth-card">
-          <div className="auth-brand"><div className="auth-mark">S<span>i</span>B</div><div><b>SIB WiFi Manager</b><small>INNOVER • DÉVELOPPER • CONNECTER</small></div></div>
-          <div className="auth-icon"><Wifi size={22}/></div>
-          <div className="auth-kicker">ESPACE SÉCURISÉ</div>
-          <h1>Bienvenue</h1>
-          <p>Connectez-vous pour gérer vos clients, sites et routeurs MikroTik.</p>
-          <form onSubmit={signIn} className="auth-form">
-            <label htmlFor="auth-email">Adresse e-mail</label>
-            <input id="auth-email" type="email" autoComplete="username" required value={email} onChange={e => setEmail(e.target.value)} placeholder="nom@entreprise.com"/>
-            <label htmlFor="auth-password">Mot de passe</label>
-            <input id="auth-password" type="password" autoComplete="current-password" required value={password} onChange={e => setPassword(e.target.value)} placeholder="Votre mot de passe"/>
-            {error && <div className="auth-error">{error}</div>}
-            <button type="submit" disabled={busy}>{busy ? <LoaderCircle className="spin" size={17}/> : <>Se connecter <ArrowRight size={17}/></>}</button>
-          </form>
-          <div className="auth-foot"><ShieldCheck size={15}/> Accès protégé par Supabase Auth et les politiques RLS.</div>
-        </div>
-      </div>
-    );
+    return <div className="auth-screen"><div className="auth-card">
+      <div className="auth-brand"><div className="auth-mark">S<span>i</span>B</div><div><b>SIB WiFi Manager</b><small>INNOVER • DÉVELOPPER • CONNECTER</small></div></div>
+      <div className="auth-icon">{mode === "signup" ? <UserPlus size={22}/> : <Wifi size={22}/>}</div>
+      <div className="auth-kicker">ESPACE SÉCURISÉ</div>
+      <h1>{mode === "signup" ? "Créer votre espace" : "Bienvenue"}</h1>
+      <p>{mode === "signup" ? "Inscrivez-vous librement et démarrez votre propre espace de gestion Wi-Fi, indépendant de Soritech Innov Business." : "Connectez-vous pour gérer votre infrastructure Wi-Fi."}</p>
+      <form onSubmit={mode === "signup" ? signUp : signIn} className="auth-form">
+        {mode === "signup" && <>
+          <label htmlFor="auth-name">Nom complet</label><input id="auth-name" required minLength={2} maxLength={120} autoComplete="name" value={fullName} onChange={e => setFullName(e.target.value)} placeholder="Votre nom complet"/>
+          <label htmlFor="auth-workspace">Nom de votre entreprise ou espace</label><input id="auth-workspace" required minLength={2} maxLength={120} value={workspaceName} onChange={e => setWorkspaceName(e.target.value)} placeholder="Ex. Mon entreprise Wi-Fi"/>
+          <label htmlFor="auth-phone">Téléphone</label><input id="auth-phone" type="tel" autoComplete="tel" value={phone} onChange={e => setPhone(e.target.value)} placeholder="+224 ..."/>
+        </>}
+        <label htmlFor="auth-email">Adresse e-mail</label><input id="auth-email" type="email" autoComplete="email" required value={email} onChange={e => setEmail(e.target.value)} placeholder="nom@entreprise.com"/>
+        <label htmlFor="auth-password">Mot de passe</label><input id="auth-password" type="password" autoComplete={mode === "signup" ? "new-password" : "current-password"} minLength={mode === "signup" ? 8 : undefined} required value={password} onChange={e => setPassword(e.target.value)} placeholder={mode === "signup" ? "8 caractères minimum" : "Votre mot de passe"}/>
+        {error && <div className="auth-error">{error}</div>}
+        {notice && <div className="auth-notice">{notice}</div>}
+        <button type="submit" disabled={busy}>{busy ? <LoaderCircle className="spin" size={17}/> : <>{mode === "signup" ? "Créer mon compte" : "Se connecter"} <ArrowRight size={17}/></>}</button>
+      </form>
+      <button className="auth-switch" type="button" onClick={() => { setMode(mode === "signup" ? "login" : "signup"); setError(""); setNotice(""); }}>
+        {mode === "signup" ? "Déjà inscrit ? Se connecter" : "Pas encore de compte ? Créer un compte"}
+      </button>
+      <div className="auth-foot"><ShieldCheck size={15}/> Compte protégé par Supabase Auth et vérification de l'adresse e-mail.</div>
+    </div></div>;
   }
 
-  return (
-    <>
-      <App />
-      <button className="session-control" onClick={signOut} disabled={busy} title={session.user.email ?? "Compte connecté"}>
-        <span className="session-dot"/>{session.user.email ?? "Compte connecté"} · Déconnexion
-      </button>
-      {error && <div className="session-error">{error}</div>}
-    </>
-  );
+  return <><App/><button className="session-control" onClick={signOut} disabled={busy} title={session.user.email ?? "Compte connecté"}><span className="session-dot"/> {session.user.email ?? "Compte connecté"} · Déconnexion</button>{error && <div className="session-error">{error}</div>}</>;
 }
