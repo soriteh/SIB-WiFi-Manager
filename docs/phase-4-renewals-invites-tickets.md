@@ -13,7 +13,7 @@ La migration `0006_renewals_and_ticket_inventory.sql` ajoute la fonction `public
 - suspension après la période de grâce si le solde reste insuffisant ;
 - idempotence par abonnement et échéance.
 
-Un worker serveur doit appeler quotidiennement `process_due_router_renewals`. Aucun cron n'est créé automatiquement. Si pg_cron est utilisé, gérer les jobs via les fonctions officielles pg_cron, et non par modification directe de `cron.job`.
+Un worker serveur doit appeler quotidiennement `process_due_router_renewals`. L'API expose `POST /internal/jobs/renewals/run`, protégé par l'en-tête `x-sib-job-secret` et une valeur `SCHEDULER_SECRET` d'au moins 32 caractères. Configure un ordonnanceur externe quotidien (par exemple Vercel Cron ou un scheduler d'hébergement) pour appeler cet endpoint. Aucun cron n'est créé automatiquement. Si pg_cron est utilisé, gérer les jobs via les fonctions officielles pg_cron, et non par modification directe de `cron.job`.
 
 ## Invitations des utilisateurs
 
@@ -66,7 +66,7 @@ Les mots de passe en clair ne sont pas stockés dans la base. Le secret AES et l
 - `SUPABASE_SECRET_KEY` (`sb_secret_...`, serveur uniquement)
 - `INVITE_REDIRECT_URL`
 - `TICKET_ENCRYPTION_KEY` (64 caractères hexadécimaux)
-- `TICKET_PASSWORD_PEPPER` (au moins 32 caractères aléatoires)
+- `TICKET_PASSWORD_PEPPER` (au moins 32 caractères aléatoires)\n- `SCHEDULER_SECRET` (au moins 32 caractères aléatoires, réservé à l'ordonnanceur)
 
 Supabase déprécie progressivement les clés `anon` et `service_role` au profit des clés `sb_publishable_...` et `sb_secret_...`. Voir la documentation officielle : https://supabase.com/docs/guides/getting-started/migrating-to-new-api-keys.
 
