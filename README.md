@@ -35,3 +35,19 @@ Plateforme de gestion Hotspot MikroTik multi-techniciens, multi-clients et multi
 
 ## Statut
 Socle de conception initial. Les intégrations de paiement et les opérations RouterOS nécessitent des identifiants marchands, environnements de test et routeurs de validation avant activation en production.
+
+
+## Phase 2 — Authentification et gestion opérationnelle
+
+Le dépôt contient maintenant :
+- une barrière de connexion Supabase Auth ;
+- des écrans de gestion des techniciens, clients, sites, routeurs et portefeuilles ;
+- une API qui vérifie le jeton Supabase de l'utilisateur et conserve le contexte RLS ;
+- une isolation des clients par technicien ;
+- une procédure SQL atomique qui débite le premier mois lors de l'enregistrement d'un routeur ;
+- un tarif mensuel configurable en crédits et un équivalent GNF figé dans le journal financier ;
+- un workflow GitHub Actions pour compiler le frontend et le backend.
+
+Voir [docs/phase-2-setup.md](docs/phase-2-setup.md) avant le premier déploiement.
+
+**Attention :** le projet Supabase dédié n'a pas encore été créé ou relié. Les migrations doivent être appliquées sur une base dédiée à SIB WiFi Manager avant d'activer l'application. Ne pas réutiliser une base d'un autre produit.
