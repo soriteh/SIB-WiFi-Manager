@@ -117,3 +117,12 @@ Le frontend expose désormais `/ticket-claim`, sans authentification client. Apr
 Configuration : renseigner `VITE_API_BASE_URL` dans `frontend/.env` avec l'origine HTTPS du backend. Si frontend et API partagent la même origine, laisser la variable vide. Voir [docs/phase-9-public-ticket-claim.md](docs/phase-9-public-ticket-claim.md).
 
 **Limites inchangées :** le transport de notifications SMS/e-mail/WhatsApp n'est pas encore connecté ; le projet Supabase et les migrations `0001` à `0012` ne sont pas encore déployés ; aucun paiement réel n'a été exécuté.
+## Phase 10 — Notifications automatiques
+
+Le backend comprend un worker protégé pour la file de livraison : `POST /internal/jobs/notifications/run`. Les adaptateurs Resend (e-mail), Meta WhatsApp Cloud API (modèle Utility approuvé) et Twilio SMS sont préparés. Les notifications WhatsApp et SMS nécessitent un consentement explicite enregistré sur la commande. Le worker utilise un bail SQL, `SKIP LOCKED`, des reprises bornées et une file morte.
+
+Le statut `submitted` confirme l'acceptation par l'API du fournisseur, pas encore la réception sur l'appareil du client. Les reçus finaux doivent être raccordés aux webhooks des fournisseurs. En Guinée, vérifier les règles Twilio et faire préenregistrer le Sender ID avant d'activer le SMS.
+
+Appliquer les migrations `0013_notification_worker.sql` et `0014_whatsapp_delivery_consent.sql` après `0012`. Configurer les variables backend listées dans `backend/.env.example`. Le worker n'enverra rien tant que les secrets fournisseurs ne sont pas configurés.
+
+Voir [docs/phase-10-notification-worker.md](docs/phase-10-notification-worker.md).
