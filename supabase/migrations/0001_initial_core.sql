@@ -225,14 +225,14 @@ language sql
 stable
 security definer
 set search_path = ''
-as $
+as $$
   select auth.uid() is not null and exists (
     select 1 from public.organization_members m
     where m.organization_id = target_org
       and m.user_id = auth.uid()
       and m.is_active = true
   );
-$;
+$$;
 revoke all on function private.is_org_member(uuid) from public, anon;
 grant execute on function private.is_org_member(uuid) to authenticated;
 
