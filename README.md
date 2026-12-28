@@ -74,3 +74,9 @@ Cette phase prépare l'intégration ; elle ne déclenche aucun paiement réel. L
 - appels administratifs limités au backend avec la clé Supabase secrète.
 
 Voir [docs/phase-4-renewals-invites-tickets.md](docs/phase-4-renewals-invites-tickets.md).
+
+## Phase 5 — Vente de tickets Wi-Fi en ligne
+
+La migration `0007_online_ticket_sales.sql` ajoute un catalogue de forfaits, les commandes directes et les intentions de paiement sans portefeuille. L'API expose `GET /api/v1/ticket-plans` et `POST /api/v1/ticket-orders`. Les commandes sont idempotentes via l'en-tête `Idempotency-Key`.
+
+**Important :** les adaptateurs Orange Money, MTN MoMo, Chap Chap Pay et Monerails ne sont pas encore branchés. L'API ne fabrique aucun lien de paiement et ne délivre aucun ticket avant confirmation opérateur authentifiée. Voir [docs/phase-5-online-ticket-sales.md](docs/phase-5-online-ticket-sales.md).
