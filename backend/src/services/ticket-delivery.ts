@@ -1,4 +1,4 @@
-import { createCipheriv, createHash, randomBytes } from "node:crypto";
+import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
 
 export type SupportedProvider = "orange_money" | "mtn_momo" | "chap_chap_pay" | "monerails";
@@ -93,7 +93,6 @@ export function decryptTicketPassword(ciphertext: string) {
   const parts = ciphertext.split(".");
   if (parts.length !== 3) throw new Error("INVALID_TICKET_CIPHERTEXT");
   const [iv, tag, body] = parts.map((part) => Buffer.from(part, "base64url"));
-  const { createDecipheriv } = require("node:crypto") as typeof import("node:crypto");
   const decipher = createDecipheriv("aes-256-gcm", key, iv);
   decipher.setAuthTag(tag);
   return Buffer.concat([decipher.update(body), decipher.final()]).toString("utf8");
