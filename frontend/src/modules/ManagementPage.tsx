@@ -12,6 +12,9 @@ type Wallet = { id: string; owner_user_id: string | null; owner_client_id: strin
 export default function ManagementPage({ section }: { section: string }) {
   const db = supabase;
   const [userId, setUserId] = useState("");
+  const [userEmail, setUserEmail] = useState("");
+  const [fullName, setFullName] = useState("");
+  const [profileSaving, setProfileSaving] = useState(false);
   const [memberships, setMemberships] = useState<Membership[]>([]);
   const [teamMembers, setTeamMembers] = useState<TeamMember[]>([]);
   const [organizationId, setOrganizationId] = useState("");
@@ -53,6 +56,8 @@ export default function ManagementPage({ section }: { section: string }) {
       return;
     }
     setUserId(authData.user.id);
+    setUserEmail(authData.user.email ?? "");
+    setFullName(String(authData.user.user_metadata?.full_name ?? authData.user.user_metadata?.name ?? ""));
     const { data: memberRows, error: memberError } = await db
       .from("organization_members")
       .select("organization_id, role, is_active")
@@ -228,6 +233,42 @@ export default function ManagementPage({ section }: { section: string }) {
 
   if (section === "Tickets") {
     return <section className="management-page"><div className="page-heading"><div><div className="eyebrow">VENTES HOTSPOT</div><h1>Tickets Wi-Fi</h1><p>Gestion unifiée des tickets physiques et des tickets achetés en ligne.</p></div></div><div className="management-hint">Le module tickets sera activé après le socle routeurs et profils Hotspot. Les tickets physiques et numériques partageront un même moteur de validation.</div></section>;
+  }
+
+  if (section === "Paramètres") {
+    async function saveProfile(event: FormEvent<HTMLFormElement>) {
+      event.preventDefault();
+      if (!db || profileSaving) return;
+      setProfileSaving(true); setError(""); setSuccess("");
+      const { error: updateError } = await db.auth.updateUser({ data: { full_name: fullName.trim() } });
+      if (updateError) setError(updateError.message);
+      else setSuccess("Profil mis à jour.");
+      setProfileSaving(false);
+    }
+    return <section className="management-page">
+      <div className="page-heading"><div><div className="eyebrow">CONFIGURATION DU COMPTE</div><h1>Paramètres</h1><p>Informations du profil et état de votre espace SIB WiFi Manager.</p></div><button className="secondary-button" onClick={() => void load()}><RefreshCw size={15}/> Actualiser</button></div>
+      {error && <div className="management-alert error">{error}</div>}{success && <div className="management-alert success">{success}</div>}
+      <div className="management-grid">
+        <form className="data-panel data-form" onSubmit={saveProfile}>
+          <div className="data-panel-head"><h2><Users size={16}/> Profil utilisateur</h2><span className="status-chip">Compte connecté</span></div>
+          <label>Nom complet</label><input value={fullName} onChange={e=>setFullName(e.target.value)} placeholder="Nom et prénom"/>
+          <label>Adresse e-mail</label><input value={userEmail} readOnly aria-readonly="true"/>
+          <button className="form-submit" disabled={profileSaving || !fullName.trim()}>{profileSaving ? "Enregistrement…" : "Enregistrer le profil"}</button>
+        </form>
+        <div className="data-panel">
+          <div className="data-panel-head"><h2><ShieldCheckIcon/> Accès & sécurité</h2></div>
+          <div className="data-row"><div className="data-avatar"><ShieldCheckIcon/></div><div><b>Rôle dans l'organisation</b><small>{role || "Aucun rôle actif"}</small></div><span className="status-chip">{role ? "Actif" : "En attente"}</span></div>
+          <div className="data-row"><div className="data-avatar"><Building2 size={16}/></div><div><b>Organisation</b><small>{organizationId || "Aucune organisation attribuée"}</small></div></div>
+          <div className="data-row"><div className="data-avatar"><Wifi size={16}/></div><div><b>Session</b><small>Authentification Supabase · identifiant {userId.slice(0,8)}…</small></div></div>
+        </div>
+      </div>
+      <div className="data-panel">
+        <div className="data-panel-head"><h2><CircleDollarSign size={16}/> Paramètres de facturation</h2><span>Lecture seule</span></div>
+        <div className="data-row"><div><b>Coût mensuel par routeur</b><small>Tarif défini au niveau de l'organisation</small></div><strong className="wallet-balance">{monthlyCredits.toLocaleString("fr-FR")} crédits</strong></div>
+        <div className="data-row"><div><b>Équivalent en GNF</b><small>{gnfPerCredit === null ? "Taux de conversion non configuré" : "Taux de conversion actif"}</small></div><strong className="wallet-balance">{gnfPerCredit === null ? "—" : (monthlyCredits * gnfPerCredit).toLocaleString("fr-FR") + " GNF"}</strong></div>
+      </div>
+      <p className="management-hint">Les paramètres sensibles de l'organisation, les rôles et les tarifs sont administrés côté serveur. Cette page permet de modifier uniquement le nom affiché sur votre profil.</p>
+    </section>;
   }
 
   return <section className="management-page"><h1>{section}</h1><p>Module en préparation.</p></section>;
