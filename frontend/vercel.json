@@ -1,0 +1,6 @@
+{
+  "rewrites": [
+    { "source": "/ticket-claim", "destination": "/index.html" },
+    { "source": "/ticket-claim/", "destination": "/index.html" }
+  ]
+}
