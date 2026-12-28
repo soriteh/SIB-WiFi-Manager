@@ -100,10 +100,14 @@ export async function fulfilVerifiedOnlinePayment(payment: VerifiedOnlinePayment
   const tokenHash = createHash("sha256").update(deliveryToken).digest("hex");
   const expiresAt = new Date(Date.now() + 30 * 60 * 1000).toISOString();
   const { data: buyer, error: buyerError } = await admin.from("wifi_ticket_orders")
-    .select("buyer_phone,buyer_email").eq("id", data.order_id).single();
+    .select("buyer_phone,buyer_email,buyer_whatsapp_opt_in,buyer_sms_opt_in")
+    .eq("id", data.order_id).single();
   if (buyerError || !buyer) throw new Error("DELIVERY_DESTINATION_NOT_FOUND");
-  const channel = buyer.buyer_email ? "email" : "sms";
-  const destination = buyer.buyer_email ?? buyer.buyer_phone;
+  const channel = buyer.buyer_email ? "email"
+    : buyer.buyer_whatsapp_opt_in ? "whatsapp"
+    : buyer.buyer_sms_opt_in ? "sms" : null;
+  if (!channel) throw new Error("DELIVERY_CHANNEL_CONSENT_REQUIRED");
+  const destination = channel === "email" ? buyer.buyer_email : buyer.buyer_phone;
   const { error: issueError } = await admin.rpc("issue_ticket_delivery_token", {
     p_order_id: data.order_id,
     p_token_hash: tokenHash,
@@ -116,7 +120,7 @@ export async function fulfilVerifiedOnlinePayment(payment: VerifiedOnlinePayment
   return { ...data, deliveryQueued: true, notificationChannel: channel, deliveryTokenExpiresAt: expiresAt };
 }
 
-export function decryptTicketPassword(ciphertext: string) {
+export function decryptTicketSecret(ciphertext: string) {
   const { key } = ticketSecrets();
   const parts = ciphertext.split(".");
   if (parts.length !== 3) throw new Error("INVALID_TICKET_CIPHERTEXT");
@@ -125,3 +129,6 @@ export function decryptTicketPassword(ciphertext: string) {
   decipher.setAuthTag(tag);
   return Buffer.concat([decipher.update(body), decipher.final()]).toString("utf8");
 }
+
+export const decryptTicketPassword = decryptTicketSecret;
+export const decryptDeliveryToken = decryptTicketSecret;
