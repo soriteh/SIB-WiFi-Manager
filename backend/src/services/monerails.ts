@@ -3,7 +3,7 @@ import { fulfilVerifiedOnlinePayment } from "./ticket-delivery.js";
 
 const API_BASE = "https://api.monerails.com/v1";
 type MonerailsCollection = {
-  id: string; object: string; status: string; amount: number; currency: string;
+  id: string; object: string; status: string; amount: number; currency: string; livemode?: boolean;
   client_reference?: string | null; operator?: string;
   next_action?: { type?: string; message?: string | null; ussd_code?: string | null; url?: string | null } | null;
 };
