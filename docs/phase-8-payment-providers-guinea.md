@@ -79,3 +79,12 @@ Après confirmation authentifiée, les tickets sont créés atomiquement. Le ser
 7. Ne passer en production qu'après validation KYC, tests opérateur et CI.
 
 Orange Money direct et MTN MoMo direct ne sont pas des adaptateurs séparés : ils sont accessibles ici à travers Monerails ou Chap Chap Pay. Les intégrations directes opérateur restent à part et nécessitent leurs contrats et spécifications marchands.
+
+## Matrice de validation avant production
+
+- Monerails : signature absente/incorrecte, timestamp hors fenêtre, mauvais `livemode`, référence client inconnue, collection non réussie, devise différente, montant différent, événement rejoué.
+- Chap Chap Pay : signature HMAC incorrecte, identifiant d'opération inconnu, `order_id` différent, montant différent, callback non-success suivi de success, callback success dupliqué.
+- Livraison : jeton expiré, jeton consommé, tentative de réutilisation, notification dupliquée, lot de tickets ne correspondant pas à la commande.
+- Exploitation : clés test séparées des clés live, domaine HTTPS, migrations `0001` à `0012`, journalisation sans données sensibles et contrôle des limites de débit.
+
+Le workflow CI compile le frontend et le backend. Un succès de compilation ne remplace pas les tests de paiement de bout en bout avec les comptes marchands de test.
