@@ -15,6 +15,11 @@ export default function ManagementPage({ section }: { section: string }) {
   const [userEmail, setUserEmail] = useState("");
   const [fullName, setFullName] = useState("");
   const [profileSaving, setProfileSaving] = useState(false);
+  const [inviteEmail, setInviteEmail] = useState("");
+  const [inviteName, setInviteName] = useState("");
+  const [inviteRole, setInviteRole] = useState<"technician" | "client" | "reseller">("technician");
+  const [inviteClientId, setInviteClientId] = useState("");
+  const [inviting, setInviting] = useState(false);
   const [memberships, setMemberships] = useState<Membership[]>([]);
   const [teamMembers, setTeamMembers] = useState<TeamMember[]>([]);
   const [organizationId, setOrganizationId] = useState("");
@@ -103,6 +108,45 @@ export default function ManagementPage({ section }: { section: string }) {
   }, [db, organizationId]);
 
   useEffect(() => { void load(); }, [load]);
+
+  async function inviteMember(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!db || !organizationId || role !== "super_admin" || inviting) return;
+    setInviting(true); setError(""); setSuccess("");
+    try {
+      const { data: sessionData, error: sessionError } = await db.auth.getSession();
+      const token = sessionData.session?.access_token;
+      if (sessionError || !token) throw new Error("Session expirée. Reconnectez-vous.");
+      const apiBase = import.meta.env.VITE_API_BASE_URL?.trim();
+      if (!apiBase) throw new Error("API non configurée : VITE_API_BASE_URL est manquant.");
+      const response = await fetch(apiBase.replace(/\/$/, "") + "/api/v1/invites", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: "Bearer " + token },
+        body: JSON.stringify({
+          organizationId, email: inviteEmail.trim().toLowerCase(),
+          fullName: inviteName.trim(), role: inviteRole,
+          ...(inviteRole === "client" ? { clientId: inviteClientId } : {}),
+        }),
+      });
+      const payload = await response.json().catch(() => ({})) as { error?: string; message?: string };
+      if (!response.ok) {
+        const messages: Record<string, string> = {
+          SUPER_ADMIN_REQUIRED: "Seul un Super Admin peut inviter des utilisateurs.",
+          INVITATION_SERVICE_NOT_CONFIGURED: "Le service d'invitation n'est pas configuré. Vérifiez SUPABASE_SECRET_KEY côté serveur.",
+          CLIENT_ID_REQUIRED: "Sélectionnez le client à rattacher à ce compte.",
+          CLIENT_NOT_FOUND_IN_ORGANIZATION: "Le client sélectionné n'appartient pas à cette organisation.",
+        };
+        throw new Error(messages[payload.error ?? ""] ?? payload.message ?? payload.error ?? "Invitation impossible.");
+      }
+      setInviteEmail(""); setInviteName(""); setInviteClientId("");
+      setSuccess("Invitation envoyée à " + inviteEmail.trim() + " avec le rôle " + inviteRole + ".");
+      await load();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Une erreur est survenue pendant l'invitation.");
+    } finally {
+      setInviting(false);
+    }
+  }
 
   async function addClient(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -197,7 +241,18 @@ export default function ManagementPage({ section }: { section: string }) {
         </div>)}
         {!teamMembers.length && <div className="empty-state">Aucun membre visible.</div>}
       </div>
-      <p className="management-hint">L'invitation et la création de comptes seront activées dans le module d'administration des utilisateurs, via une opération serveur protégée.</p>
+      {success && <div className="management-alert success">{success}</div>}
+      {role === "super_admin" ? <form className="data-panel data-form" onSubmit={inviteMember}>
+        <div className="data-panel-head"><h2><Plus size={16}/> Inviter un utilisateur</h2><span className="status-chip">Invitation sécurisée</span></div>
+        <div className="form-fields-grid">
+          <div><label>Nom complet *</label><input required minLength={2} maxLength={120} value={inviteName} onChange={e=>setInviteName(e.target.value)} placeholder="Nom et prénom"/></div>
+          <div><label>Adresse e-mail *</label><input required type="email" maxLength={254} value={inviteEmail} onChange={e=>setInviteEmail(e.target.value)} placeholder="utilisateur@exemple.com"/></div>
+          <div><label>Rôle *</label><select value={inviteRole} onChange={e=>setInviteRole(e.target.value as "technician" | "client" | "reseller")}><option value="technician">Technicien</option><option value="client">Client</option><option value="reseller">Revendeur</option></select></div>
+          {inviteRole === "client" && <div><label>Client à rattacher *</label><select required value={inviteClientId} onChange={e=>setInviteClientId(e.target.value)}><option value="">Sélectionner un client</option>{clients.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></div>}
+        </div>
+        <button className="form-submit" disabled={inviting || !inviteName.trim() || !inviteEmail.trim() || (inviteRole === "client" && !inviteClientId)}>{inviting ? "Envoi de l'invitation…" : "Créer le compte et envoyer l'invitation"}</button>
+        <p className="management-hint">L'utilisateur reçoit un e-mail Supabase pour définir son accès. Aucun mot de passe n'est créé ni affiché ici. Les rôles Super Admin ne peuvent pas être attribués depuis ce formulaire.</p>
+      </form> : <p className="management-hint">La création et l'invitation des comptes sont réservées au Super Admin de l'organisation.</p>}
     </section>;
   }
 
