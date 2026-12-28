@@ -7,13 +7,14 @@ function credentials() {
   const apiKey = process.env.CHAPCHAP_API_KEY ?? "";
   const encryptionPassword = process.env.CHAPCHAP_ENCRYPTION_PASSWORD ?? "";
   const publicUrl = process.env.SIB_PUBLIC_URL ?? "";
+  const apiPublicUrl = process.env.API_PUBLIC_URL ?? "";
   const returnUrl = process.env.CHAPCHAP_RETURN_URL ?? "";
   const cancelUrl = process.env.CHAPCHAP_CANCEL_URL ?? "";
   if (!apiKey || !encryptionPassword || !publicUrl.startsWith("https://")
-      || !returnUrl.startsWith("https://") || !cancelUrl.startsWith("https://")) {
+      || !apiPublicUrl.startsWith("https://") || !returnUrl.startsWith("https://") || !cancelUrl.startsWith("https://")) {
     throw new Error("CHAPCHAP_NOT_CONFIGURED");
   }
-  return { apiKey, encryptionPassword, publicUrl, returnUrl, cancelUrl };
+  return { apiKey, encryptionPassword, publicUrl, apiPublicUrl, returnUrl, cancelUrl };
 }
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   const { apiKey } = credentials();
@@ -35,7 +36,7 @@ export async function createChapChapCheckout(input: {
   amountGnf: number; paymentIntentId: string; buyerName: string; buyerPhone: string; buyerEmail?: string;
 }) {
   if (!Number.isSafeInteger(input.amountGnf) || input.amountGnf <= 0) throw new Error("INVALID_GNF_AMOUNT");
-  const { publicUrl, returnUrl, cancelUrl } = credentials();
+  const { apiPublicUrl, returnUrl, cancelUrl } = credentials();
   const names = input.buyerName.trim().split(/\s+/);
   const firstname = names.shift() ?? input.buyerName;
   const lastname = names.join(" ") || firstname;
@@ -46,7 +47,7 @@ export async function createChapChapCheckout(input: {
       order_id: `SIB-${input.paymentIntentId}`,
       description: "Achat de tickets Wi-Fi SIB",
       fee_handling: "add",
-      callback_url: `${publicUrl.replace(/\/$/, "")}/webhooks/chap-chap-pay`,
+      callback_url: `${apiPublicUrl.replace(/\/$/, "")}/webhooks/chap-chap-pay`,
       return_url: returnUrl,
       cancel_url: cancelUrl,
       options: {
