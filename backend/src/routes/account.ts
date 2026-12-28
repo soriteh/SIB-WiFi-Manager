@@ -15,10 +15,11 @@ router.get("/me", async (req, res) => {
   ]);
 
   if (profileError || membershipError) {
-    return res.status(500).json({ error: "ACCOUNT_LOOKUP_FAILED" });
+    res.status(500).json({ error: "ACCOUNT_LOOKUP_FAILED" });
+    return;
   }
 
-  return res.json({
+  res.json({
     user: { id: user.id, email: user.email },
     profile,
     memberships: memberships ?? [],
@@ -33,8 +34,11 @@ router.get("/clients", async (req, res) => {
     .order("created_at", { ascending: false })
     .limit(200);
 
-  if (error) return res.status(403).json({ error: "CLIENTS_UNAVAILABLE", message: error.message });
-  return res.json({ data: data ?? [] });
+  if (error) {
+    res.status(403).json({ error: "CLIENTS_UNAVAILABLE", message: error.message });
+    return;
+  }
+  res.json({ data: data ?? [] });
 });
 
 router.get("/sites", async (req, res) => {
@@ -45,8 +49,11 @@ router.get("/sites", async (req, res) => {
     .order("created_at", { ascending: false })
     .limit(300);
 
-  if (error) return res.status(403).json({ error: "SITES_UNAVAILABLE", message: error.message });
-  return res.json({ data: data ?? [] });
+  if (error) {
+    res.status(403).json({ error: "SITES_UNAVAILABLE", message: error.message });
+    return;
+  }
+  res.json({ data: data ?? [] });
 });
 
 router.get("/routers", async (req, res) => {
@@ -57,8 +64,11 @@ router.get("/routers", async (req, res) => {
     .order("created_at", { ascending: false })
     .limit(500);
 
-  if (error) return res.status(403).json({ error: "ROUTERS_UNAVAILABLE", message: error.message });
-  return res.json({ data: data ?? [] });
+  if (error) {
+    res.status(403).json({ error: "ROUTERS_UNAVAILABLE", message: error.message });
+    return;
+  }
+  res.json({ data: data ?? [] });
 });
 
 export default router;
