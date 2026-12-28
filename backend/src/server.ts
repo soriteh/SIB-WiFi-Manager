@@ -14,7 +14,7 @@ import chapChapPayWebhookRouter from "./routes/chap-chap-pay-webhooks.js";
 const app = express();
 const port = Number(process.env.PORT ?? 4000);
 
-app.use(helmet());
+app.use((helmet as unknown as () => import("express").RequestHandler)());
 app.use(cors({ origin: process.env.CORS_ORIGIN?.split(",") ?? false }));
 // Mount signed raw-body webhooks before express.json; signature checks require exact bytes.
 app.use("/webhooks", monerailsWebhookRouter);
