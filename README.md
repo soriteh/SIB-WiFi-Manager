@@ -126,3 +126,7 @@ Le statut `submitted` confirme l'acceptation par l'API du fournisseur, pas encor
 Appliquer les migrations `0013_notification_worker.sql`, `0014_whatsapp_delivery_consent.sql` et `0015_notification_consent_enforcement.sql` après `0012`. Configurer les variables backend listées dans `backend/.env.example`. Le worker n'enverra rien tant que les secrets fournisseurs ne sont pas configurés.
 
 Voir [docs/phase-10-notification-worker.md](docs/phase-10-notification-worker.md).
+
+## Premier démarrage — administrateur
+
+Le projet Supabase est déployé, mais la base ne contient encore aucun utilisateur ni organisation. Suivre [docs/initial-admin-bootstrap.md](docs/initial-admin-bootstrap.md) pour créer le compte Auth du premier administrateur, puis lui attribuer le rôle `super_admin` et initialiser son portefeuille à zéro crédit. Cette procédure doit être exécutée manuellement par le propriétaire du projet Supabase ; aucun compte privilégié n'est créé automatiquement.
