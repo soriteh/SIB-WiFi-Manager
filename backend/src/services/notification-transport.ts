@@ -120,11 +120,6 @@ export async function sendTicketDeliveryNotification(input: {
     From: senderId,
     Body: "SIB Wi-Fi : vos tickets sont prêts. Récupération sécurisée (30 min) : " + input.claimUrl,
   });
-  const statusCallback = process.env.TWILIO_STATUS_CALLBACK_URL;
-  if (statusCallback) {
-    if (!statusCallback.startsWith("https://")) throw new NotificationDeliveryError("TWILIO_STATUS_CALLBACK_MUST_USE_HTTPS", false);
-    form.set("StatusCallback", statusCallback);
-  }
   const basic = Buffer.from(accountSid + ":" + authToken).toString("base64");
   const response = await fetch("https://api.twilio.com/2010-04-01/Accounts/" + accountSid + "/Messages.json", {
     method: "POST",
