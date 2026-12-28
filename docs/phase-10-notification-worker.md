@@ -9,7 +9,7 @@
 - L'e-mail est utilisé lorsque le client a fourni une adresse e-mail.
 - WhatsApp n'est sélectionné que si `buyer_whatsapp_opt_in=true`.
 - SMS n'est sélectionné que si `buyer_sms_opt_in=true`.
-- Le point de vente doit recueillir le consentement explicite correspondant avant d'envoyer la commande. Les deux colonnes sont à `false` par défaut.
+- Le point de vente doit recueillir le consentement explicite correspondant avant d'envoyer la commande. Les deux colonnes sont à `false` par défaut. Le worker vérifie à nouveau ces indicateurs au moment de réserver la notification, y compris pour les anciennes lignes de la file.
 - Une commande en ligne doit fournir une adresse e-mail ou accepter explicitement l'un des canaux téléphone.
 
 ## Worker
@@ -29,7 +29,7 @@ Le statut `submitted` signifie que l'API du fournisseur a accepté la soumission
 - `SCHEDULER_SECRET` protège le worker.
 
 ## Déploiement
-Appliquer les migrations `0013_notification_worker.sql` et `0014_whatsapp_delivery_consent.sql` après `0012`. Configurer les secrets dans l'environnement backend uniquement. Programmer l'appel du worker à intervalle court (par exemple toutes les minutes) après les tests en environnement marchand.
+Appliquer les migrations `0013_notification_worker.sql`, `0014_whatsapp_delivery_consent.sql` et `0015_notification_consent_enforcement.sql` après `0012`. Configurer les secrets dans l'environnement backend uniquement. Programmer l'appel du worker à intervalle court (par exemple toutes les minutes) après les tests en environnement marchand.
 
 ## Limites / précautions
 - Aucun secret de fournisseur n'est commité dans Git.
