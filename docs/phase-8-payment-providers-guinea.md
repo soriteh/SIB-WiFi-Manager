@@ -18,7 +18,7 @@
 - Le `order_id` externe est lié à l'identifiant de l'intention SIB.
 - Webhook `POST /webhooks/chap-chap-pay` : vérification HMAC-SHA256 sur les octets bruts avec l'Encryption Password.
 - Le backend relit l'opération avec `GET /api/ecommerce/{operation_id}`, contrôle la commande et le montant, et ne délivre que pour le statut `success`.
-- Les notifications non définitives restent en attente : Chap Chap Pay documente des callbacks multiples et une transition possible vers `success` après un autre statut.
+- Les notifications non définitives restent en attente : Chap Chap Pay documente des callbacks multiples et une transition possible vers `success` après un autre statut. En cas d'erreur de traitement, le tableau de bord Chap Chap Pay permet un renvoi manuel du webhook ; les réponses HTTP d'erreur ne déclenchent pas de nouvelle tentative automatique.
 
 ## API SIB
 
@@ -72,7 +72,7 @@ Après confirmation authentifiée, les tickets sont créés atomiquement. Le ser
 ## Activation et tests
 1. Créer les comptes marchands et obtenir les clés de test.
 2. Configurer les secrets côté backend uniquement.
-3. Appliquer les migrations `0001` à `0011` sur une base Supabase dédiée.
+3. Appliquer les migrations `0001` à `0012` sur une base Supabase dédiée.
 4. Exposer les callbacks via un domaine HTTPS public.
 5. Exécuter des paiements de test sur les deux fournisseurs.
 6. Vérifier les signatures invalides, les webhooks rejoués, les montants modifiés, les commandes non payées et les transitions tardives.
