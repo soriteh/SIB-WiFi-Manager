@@ -233,7 +233,6 @@ as $
       and m.is_active = true
   );
 $;
-
 revoke all on function private.is_org_member(uuid) from public, anon;
 grant execute on function private.is_org_member(uuid) to authenticated;
 
