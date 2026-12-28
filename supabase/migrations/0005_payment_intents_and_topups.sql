@@ -103,9 +103,7 @@ declare
   v_existing_event bigint;
   v_transaction_id uuid;
 begin
-  if coalesce(auth.role(),'') <> 'service_role' then
-    raise exception 'SERVICE_ROLE_REQUIRED' using errcode = '42501';
-  end if;
+  -- Execute permission is granted only to service_role; no JWT claim is trusted here.
   if coalesce(length(trim(p_provider_reference)),0) = 0
      or coalesce(length(trim(p_provider_event_id)),0) = 0
      or coalesce(length(trim(p_payload_digest)),0) = 0 then
