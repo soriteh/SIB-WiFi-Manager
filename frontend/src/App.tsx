@@ -1,4 +1,6 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import ManagementPage from "./modules/ManagementPage";
+import { supabase } from "./lib/supabase";
 import {
   Activity, ArrowDownRight, ArrowUpRight, Bot, Building2, Cable,
   ChevronDown, CircleDollarSign, CreditCard, LayoutDashboard, Menu,
@@ -18,17 +20,42 @@ const nav: { label: Section; icon: typeof LayoutDashboard }[] = [
   { label: "Installation IA", icon: Bot },
 ];
 
-const stats = [
-  { label: "Routeurs enregistrés", value: "—", note: "Données à connecter", icon: Router, tone: "blue" },
-  { label: "Tunnels connectés", value: "—", note: "État temps réel à connecter", icon: Cable, tone: "green" },
-  { label: "Tickets vendus", value: "—", note: "Ventes à connecter", icon: Ticket, tone: "orange" },
-  { label: "Crédits en circulation", value: "—", note: "Portefeuilles à connecter", icon: CircleDollarSign, tone: "purple" },
+const statDefinitions = [
+  { label: "Routeurs enregistrés", note: "Routeurs visibles dans votre espace", icon: Router, tone: "blue" },
+  { label: "Tunnels connectés", note: "Connexions VPN actives", icon: Cable, tone: "green" },
+  { label: "Tickets vendus", note: "Module tickets à activer", icon: Ticket, tone: "orange" },
+  { label: "Crédits en circulation", note: "Solde des portefeuilles accessibles", icon: CircleDollarSign, tone: "purple" },
 ];
 
 function App() {
   const [active, setActive] = useState<Section>("Vue générale");
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [search, setSearch] = useState("");
+  const [metrics, setMetrics] = useState(["—", "—", "—", "—"]);
+
+  useEffect(() => {
+    if (!supabase) return;
+    let cancelled = false;
+    async function loadMetrics() {
+      const [routerResult, tunnelResult, walletResult] = await Promise.all([
+        supabase!.from("routers").select("id", { count: "exact", head: true }),
+        supabase!.from("routers").select("id", { count: "exact", head: true }).eq("tunnel_status", "connected"),
+        supabase!.from("credit_wallets").select("balance_credits"),
+      ]);
+      if (cancelled) return;
+      const credits = (walletResult.data ?? []).reduce((sum, wallet) => sum + Number(wallet.balance_credits ?? 0), 0);
+      setMetrics([
+        routerResult.error ? "—" : String(routerResult.count ?? 0),
+        tunnelResult.error ? "—" : String(tunnelResult.count ?? 0),
+        "—",
+        walletResult.error ? "—" : credits.toLocaleString("fr-FR"),
+      ]);
+    }
+    void loadMetrics();
+    return () => { cancelled = true; };
+  }, []);
+
+  const stats = statDefinitions.map((item, index) => ({ ...item, value: metrics[index] }));
 
   return (
     <div className="app-shell">
@@ -62,6 +89,7 @@ function App() {
         </header>
 
         <div className="content">
+          {active === "Vue générale" ? <>
           <div className="page-heading"><div><div className="eyebrow">CENTRE DE PILOTAGE</div><h1>{active}</h1><p>Supervision centralisée de votre infrastructure Wi-Fi.</p></div><button className="primary-button" onClick={() => setActive("Installation IA")}><Bot size={17}/> Nouvelle installation IA</button></div>
 
           <div className="notice"><div className="notice-icon"><Activity size={18}/></div><div><b>Socle initial prêt à être connecté</b><p>Cette interface est une première base visuelle. Les indicateurs seront alimentés après raccordement de l'API et de Supabase.</p></div></div>
@@ -87,6 +115,7 @@ function App() {
           </section>
 
           <section className="panel rule-panel"><div className="panel-head"><div><h2>Règles opérationnelles</h2><p>Principes appliqués dans SIB WiFi Manager</p></div><ShieldCheck size={20}/></div><div className="rule-grid"><div><b>Abonnement ≠ tunnel VPN</b><p>L'ajout du routeur facture le mois. Le tunnel est établi séparément par script dans WinBox.</p></div><div><b>Tickets physiques + en ligne</b><p>Un même portail accepte les deux origines avec les mêmes règles de validité.</p></div><div><b>Paiement vérifié côté serveur</b><p>Aucun ticket en ligne n'est émis sur la seule base d'une redirection navigateur.</p></div></div></section>
+          </> : <ManagementPage section={active} />}
           <footer>© {new Date().getFullYear()} Soritech Innov Business · SIB WiFi Manager <span>INNOVER • DÉVELOPPER • CONNECTER</span></footer>
         </div>
       </main>
