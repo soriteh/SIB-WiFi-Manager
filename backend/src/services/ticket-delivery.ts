@@ -76,6 +76,24 @@ export async function fulfilVerifiedOnlinePayment(payment: VerifiedOnlinePayment
   if (error || !data) throw new Error(error?.message ?? "ONLINE_TICKET_FULFILMENT_FAILED");
   if (data.status !== "fulfilled" && data.status !== "already_fulfilled") return data;
 
+  if (data.status === "already_fulfilled") {
+    const { data: existingToken } = await admin.from("ticket_delivery_tokens")
+      .select("consumed_at,expires_at").eq("order_id", data.order_id).maybeSingle();
+    if (existingToken?.consumed_at) {
+      return { ...data, deliveryClaimed: true };
+    }
+    const { data: existingNotification } = await admin.from("ticket_delivery_notifications")
+      .select("channel,status,expires_at").eq("order_id", data.order_id).maybeSingle();
+    const stillValid = existingToken && new Date(existingToken.expires_at).getTime() > Date.now();
+    const notificationStillUsable = existingNotification
+      && ["pending", "sent"].includes(existingNotification.status)
+      && new Date(existingNotification.expires_at).getTime() > Date.now();
+    if (stillValid && notificationStillUsable) {
+      return { ...data, deliveryQueued: true, notificationChannel: existingNotification.channel,
+        deliveryTokenExpiresAt: existingNotification.expires_at };
+    }
+  }
+
   // Store only a hash for validation and AES-GCM ciphertext in the notification outbox.
   // The raw token never leaves this trusted backend process.
   const deliveryToken = randomBytes(32).toString("base64url");
