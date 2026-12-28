@@ -51,3 +51,16 @@ Le dépôt contient maintenant :
 Voir [docs/phase-2-setup.md](docs/phase-2-setup.md) avant le premier déploiement.
 
 **Attention :** le projet Supabase dédié n'a pas encore été créé ou relié. Les migrations doivent être appliquées sur une base dédiée à SIB WiFi Manager avant d'activer l'application. Ne pas réutiliser une base d'un autre produit.
+
+## Phase 3 — Préparation des paiements et recharges
+
+La migration `0005_payment_intents_and_topups.sql` ajoute :
+- les intentions de paiement Mobile Money et checkout ;
+- un journal des événements webhook avec déduplication ;
+- la confirmation serveur d'une recharge de crédits ;
+- une écriture atomique du portefeuille et du journal financier ;
+- une fonction SQL réservée à `service_role`.
+
+Documentation : [docs/phase-3-payments.md](docs/phase-3-payments.md).
+
+Cette phase prépare l'intégration ; elle ne déclenche aucun paiement réel. Les connecteurs Orange Money, MTN MoMo, Chap Chap Pay et Monerails doivent être finalisés à partir de leurs spécifications officielles et des accès marchands.
