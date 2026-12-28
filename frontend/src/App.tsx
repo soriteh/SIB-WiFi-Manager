@@ -3,7 +3,7 @@ import ManagementPage from "./modules/ManagementPage";
 import { supabase } from "./lib/supabase";
 import {
   Activity, ArrowDownRight, ArrowUpRight, Bot, Building2, Cable,
-  ChevronDown, CircleDollarSign, CreditCard, LayoutDashboard, Menu,
+  ChevronDown, CircleDollarSign, CreditCard, LayoutDashboard, LogOut, Menu,
   Network, Router, Search, Settings2, ShieldCheck, Ticket, Users,
   Wifi, X
 } from "lucide-react";
@@ -37,6 +37,30 @@ function App() {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [search, setSearch] = useState("");
   const [metrics, setMetrics] = useState(["—", "—", "—", "—"]);
+  const [accountName, setAccountName] = useState("Compte connecté");
+  const [accountEmail, setAccountEmail] = useState("");
+  const [signingOut, setSigningOut] = useState(false);
+
+  useEffect(() => {
+    if (!supabase) return;
+    let cancelled = false;
+    void supabase.auth.getUser().then(({ data }) => {
+      if (cancelled || !data.user) return;
+      const email = data.user.email ?? "";
+      const metadataName = data.user.user_metadata?.full_name ?? data.user.user_metadata?.name;
+      setAccountName(typeof metadataName === "string" && metadataName.trim() ? metadataName.trim() : email.split("@")[0] || "Compte connecté");
+      setAccountEmail(email);
+    });
+    return () => { cancelled = true; };
+  }, []);
+
+  async function handleSignOut() {
+    if (!supabase || signingOut) return;
+    setSigningOut(true);
+    const { error } = await supabase.auth.signOut();
+    setSigningOut(false);
+    if (error) window.alert("La déconnexion a échoué. Réessayez.");
+  }
 
   useEffect(() => {
     if (!supabase) return;
@@ -85,7 +109,7 @@ function App() {
         <div className="sidebar-bottom">
           <div className="support-card"><div className="support-icon"><ShieldCheck size={18}/></div><b>Réseau sous contrôle</b><p>Connectez vos routeurs pour commencer la supervision.</p></div>
           <button title={sidebarCollapsed ? "Paramètres" : undefined} className={active === "Paramètres" ? "nav-item active" : "nav-item"} onClick={() => { setActive("Paramètres"); setSidebarOpen(false); }}><Settings2 size={18}/><span className="nav-label">Paramètres</span></button>
-          <div className="user-row"><div className="avatar">SC</div><div><b>Administrateur SIB</b><small>Super administration</small></div><ChevronDown size={15}/></div>
+          <div className="user-row"><div className="avatar">{accountName.split(/[\\s._-]+/).filter(Boolean).slice(0,2).map(part => part[0]?.toUpperCase()).join("") || "SIB"}</div><div className="user-details"><b>{accountName}</b><small>{accountEmail || "Compte SIB"}</small></div><button className="signout-button" onClick={() => void handleSignOut()} disabled={signingOut} title="Se déconnecter" aria-label="Se déconnecter"><LogOut size={15}/></button></div>
         </div>
       </aside>
 
