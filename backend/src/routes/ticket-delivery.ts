@@ -7,6 +7,9 @@ const router = Router();
 const claimSchema = /^[A-Za-z0-9_-]{40,60}$/;
 
 router.post("/ticket-delivery/claim", async (req, res) => {
+  res.setHeader("Cache-Control", "no-store, private");
+  res.setHeader("Pragma", "no-cache");
+  res.setHeader("Referrer-Policy", "no-referrer");
   const token = typeof req.body?.token === "string" ? req.body.token.trim() : "";
   if (!claimSchema.test(token)) {
     res.status(400).json({ error: "INVALID_DELIVERY_TOKEN" });
