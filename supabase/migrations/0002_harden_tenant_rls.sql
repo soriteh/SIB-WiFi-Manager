@@ -72,6 +72,7 @@ drop policy if exists "installations_update_org" on public.installations;
 drop policy if exists "audit_logs_select_org" on public.audit_logs;
 
 drop function if exists public.is_org_member(uuid);
+drop function if exists private.is_org_member(uuid);
 
 -- Organization visibility: technicians/admins see the workspace; clients see only
 -- organizations in which they are explicitly members.
