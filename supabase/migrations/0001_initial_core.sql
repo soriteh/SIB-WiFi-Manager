@@ -213,22 +213,29 @@ create table if not exists public.audit_logs (
   created_at timestamptz not null default now()
 );
 
--- Tenant access helper. Super Admin is handled by a trusted server-side service role,
--- not by a client-editable profile flag.
-create or replace function public.is_org_member(target_org uuid)
+-- Tenant access helper is kept in a non-exposed schema. It only returns whether
+-- the signed-in user is an active member of the requested organization.
+create schema if not exists private;
+revoke all on schema private from public, anon, authenticated;
+grant usage on schema private to authenticated;
+
+create or replace function private.is_org_member(target_org uuid)
 returns boolean
 language sql
 stable
 security definer
-set search_path = public
-as $$
-  select exists (
+set search_path = ''
+as $
+  select auth.uid() is not null and exists (
     select 1 from public.organization_members m
     where m.organization_id = target_org
       and m.user_id = auth.uid()
       and m.is_active = true
   );
-$$;
+$;
+
+revoke all on function private.is_org_member(uuid) from public, anon;
+grant execute on function private.is_org_member(uuid) to authenticated;
 
 alter table public.profiles enable row level security;
 alter table public.organizations enable row level security;
@@ -248,8 +255,8 @@ alter table public.audit_logs enable row level security;
 create policy "profiles_select_self" on public.profiles for select using (id = auth.uid());
 create policy "profiles_update_self" on public.profiles for update using (id = auth.uid()) with check (id = auth.uid());
 
-create policy "organizations_select_member" on public.organizations for select using (public.is_org_member(id));
-create policy "members_select_org" on public.organization_members for select using (public.is_org_member(organization_id));
+create policy "organizations_select_member" on public.organizations for select using (private.is_org_member(id));
+create policy "members_select_org" on public.organization_members for select using (private.is_org_member(organization_id));
 
 create policy "clients_select_org" on public.clients for select using (public.is_org_member(organization_id));
 create policy "clients_insert_org" on public.clients for insert with check (public.is_org_member(organization_id));
