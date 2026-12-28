@@ -4,6 +4,7 @@ import cors from "cors";
 import helmet from "helmet";
 import accountRouter from "./routes/account.js";
 import inviteRouter from "./routes/invites.js";
+import workspaceRouter from "./routes/workspaces.js";
 import ticketRouter from "./routes/tickets.js";
 import internalJobsRouter from "./routes/internal-jobs.js";
 import onlineSalesRouter from "./routes/online-sales.js";
@@ -30,6 +31,7 @@ app.get("/health", (_req, res) => {
 
 app.use("/api/v1", accountRouter);
 app.use("/api/v1", inviteRouter);
+app.use("/api/v1", workspaceRouter);
 app.use("/api/v1", ticketRouter);
 app.use("/api/v1", onlineSalesRouter);
 app.use("/api/v1", ticketDeliveryRouter);
