@@ -90,7 +90,7 @@ La migration `0008_atomic_online_ticket_fulfilment.sql` ajoute une transaction d
 
 ## Phase 7 — Livraison sécurisée des tickets
 
-Ajout d'un jeton de récupération aléatoire, stocké uniquement sous forme de hash, valable 30 minutes et consommable une seule fois. L'API `POST /api/v1/ticket-delivery/claim` restitue les identifiants après consommation atomique du jeton et déchiffrement côté serveur. Aucun secret n'est envoyé dans l'URL.
+Ajout d'un jeton de récupération aléatoire, stocké uniquement sous forme de hash, valable 30 minutes et consommable une seule fois. L'API `POST /api/v1/ticket-delivery/claim` restitue les identifiants après consommation atomique du jeton et déchiffrement côté serveur. Le lien utilise un fragment `#token=` retiré immédiatement par le navigateur ; le jeton est ensuite transmis uniquement dans le corps POST, jamais dans la query string ou le chemin.
 
 La notification SMS, e-mail ou WhatsApp et les adaptateurs Mobile Money restent à connecter avec les API officielles. Appliquer la migration `0009_one_time_ticket_delivery.sql` après les migrations précédentes. Voir [docs/phase-7-secure-ticket-delivery.md](docs/phase-7-secure-ticket-delivery.md).
 
@@ -109,3 +109,11 @@ La file de notification conserve le jeton de récupération chiffré ; l'envoi e
 - `0012_bind_order_to_ticket_batch.sql` : rattachement explicite de chaque commande à son lot de tickets pour éviter toute confusion entre commandes.
 
 Appliquer les migrations dans l'ordre jusqu'à `0012` avant les tests de bout en bout.
+
+## Phase 9 — Portail public de récupération
+
+Le frontend expose désormais `/ticket-claim`, sans authentification client. Après ouverture du lien sécurisé, le portail consomme le jeton à usage unique, affiche les tickets récupérés, permet de copier les identifiants et propose une version imprimable. La page ne conserve pas les identifiants dans le stockage navigateur et applique une politique `no-referrer`.
+
+Configuration : renseigner `VITE_API_BASE_URL` dans `frontend/.env` avec l'origine HTTPS du backend. Si frontend et API partagent la même origine, laisser la variable vide. Voir [docs/phase-9-public-ticket-claim.md](docs/phase-9-public-ticket-claim.md).
+
+**Limites inchangées :** le transport de notifications SMS/e-mail/WhatsApp n'est pas encore connecté ; le projet Supabase et les migrations `0001` à `0012` ne sont pas encore déployés ; aucun paiement réel n'a été exécuté.
