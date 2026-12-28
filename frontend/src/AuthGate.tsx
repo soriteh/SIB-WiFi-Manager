@@ -40,15 +40,25 @@ export default function AuthGate() {
   useEffect(() => {
     if (!supabase) { setChecking(false); return; }
     let alive = true;
-    supabase.auth.getSession().then(({ data, error: sessionError }) => {
+    supabase.auth.getSession().then(async ({ data, error: sessionError }) => {
       if (!alive) return;
       if (sessionError) setError(sessionError.message);
-      setSession(data.session);
+      const initialSession = data.session;
+      const workspace = String(initialSession?.user.user_metadata?.workspace_name ?? "");
+      if (initialSession && workspace) {
+        try {
+          await bootstrapWorkspace(initialSession, workspace, String(initialSession.user.user_metadata?.phone ?? ""));
+        } catch (cause) {
+          if (alive) setError(cause instanceof Error ? cause.message : "Initialisation de l'espace impossible.");
+        }
+      }
+      if (!alive) return;
+      setSession(initialSession);
       setChecking(false);
     });
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, nextSession) => {
-      setSession(nextSession);
-      setChecking(false);
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, nextSession) => {
+      // SIGNED_IN is committed by the form only after workspace bootstrap has completed.
+      if (event === "SIGNED_OUT" || event === "TOKEN_REFRESHED") setSession(nextSession);
     });
     return () => { alive = false; subscription.unsubscribe(); };
   }, []);
@@ -65,6 +75,7 @@ export default function AuthGate() {
         try { await bootstrapWorkspace(data.session, name, String(data.session.user.user_metadata?.phone ?? "")); }
         catch (cause) { setError(cause instanceof Error ? cause.message : "Initialisation de l'espace impossible."); }
       }
+      setSession(data.session);
     }
     setBusy(false);
   }
@@ -85,6 +96,7 @@ export default function AuthGate() {
       try {
         await bootstrapWorkspace(data.session, workspaceName.trim(), phone.trim());
         setNotice("Votre compte et votre espace indépendant sont créés.");
+        setSession(data.session);
       } catch (cause) {
         setError(cause instanceof Error ? cause.message : "Initialisation de l'espace impossible.");
       }
