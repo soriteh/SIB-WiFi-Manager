@@ -4,7 +4,7 @@ alter table public.ticket_delivery_notifications
   drop constraint if exists ticket_delivery_notifications_status_check;
 alter table public.ticket_delivery_notifications
   add constraint ticket_delivery_notifications_status_check
-  check (status in ('pending','processing','sent','failed','dead_letter','expired'));
+  check (status in ('pending','processing','submitted','delivered','failed','dead_letter','expired'));
 alter table public.ticket_delivery_notifications
   add column if not exists lease_until timestamptz,
   add column if not exists next_attempt_at timestamptz not null default now(),
@@ -62,7 +62,7 @@ create or replace function public.complete_ticket_delivery_notification(
 ) returns boolean language plpgsql security definer set search_path='' as $$
 begin
   update public.ticket_delivery_notifications
-  set status='sent',sent_at=now(),provider_message_id=nullif(p_provider_message_id,''),
+  set status='submitted',sent_at=now(),provider_message_id=nullif(p_provider_message_id,''),
       last_error_code=null,lease_until=null,updated_at=now()
   where id=p_notification_id and status='processing';
   return found;
