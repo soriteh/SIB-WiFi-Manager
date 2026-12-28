@@ -7,6 +7,7 @@ import inviteRouter from "./routes/invites.js";
 import ticketRouter from "./routes/tickets.js";
 import internalJobsRouter from "./routes/internal-jobs.js";
 import onlineSalesRouter from "./routes/online-sales.js";
+import ticketDeliveryRouter from "./routes/ticket-delivery.js";
 
 const app = express();
 const port = Number(process.env.PORT ?? 4000);
@@ -23,6 +24,7 @@ app.use("/api/v1", accountRouter);
 app.use("/api/v1", inviteRouter);
 app.use("/api/v1", ticketRouter);
 app.use("/api/v1", onlineSalesRouter);
+app.use("/api/v1", ticketDeliveryRouter);
 app.use("/internal/jobs", internalJobsRouter);
 app.use((_req, res) => res.status(404).json({ error: "NOT_FOUND" }));
 
