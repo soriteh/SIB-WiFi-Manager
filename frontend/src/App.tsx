@@ -92,7 +92,7 @@ function App() {
           {active === "Vue générale" ? <>
           <div className="page-heading"><div><div className="eyebrow">CENTRE DE PILOTAGE</div><h1>{active}</h1><p>Supervision centralisée de votre infrastructure Wi-Fi.</p></div><button className="primary-button" onClick={() => setActive("Installation IA")}><Bot size={17}/> Nouvelle installation IA</button></div>
 
-          <div className="notice"><div className="notice-icon"><Activity size={18}/></div><div><b>Socle initial prêt à être connecté</b><p>Cette interface est une première base visuelle. Les indicateurs seront alimentés après raccordement de l'API et de Supabase.</p></div></div>
+          <div className="notice"><div className="notice-icon"><Activity size={18}/></div><div><b>Socle opérationnel en cours de construction</b><p>Les écrans clients, sites et routeurs sont prêts à interroger Supabase. Les migrations doivent être appliquées sur le projet dédié avant utilisation.</p></div></div>
 
           <section className="stats-grid">
             {stats.map(({ label, value, note, icon: Icon, tone }) => <article className="stat-card" key={label}><div className={`stat-icon ${tone}`}><Icon size={19}/></div><div className="stat-label">{label}</div><div className="stat-value">{value}</div><div className="stat-note">{note}</div></article>)}
