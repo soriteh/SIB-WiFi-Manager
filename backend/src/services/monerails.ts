@@ -84,20 +84,37 @@ export async function processMonerailsWebhook(rawBody: Buffer, headers: {
       || !collection?.id || collection.object !== "collection") {
     throw new Error("INVALID_MONERAILS_EVENT");
   }
-  if (event.type !== "collection.succeeded" || collection.status !== "succeeded") {
-    return { status: "ignored_non_success_event" };
-  }
+  const expectedLivemode = process.env.MONERAIL_LIVEMODE === "true";
+  if (event.livemode !== expectedLivemode) throw new Error("MONERAILS_MODE_MISMATCH");
 
-  // Re-fetch the collection from Monerails before issuing any tickets.
+  // Re-fetch the collection from Monerails before changing any local payment state.
   const verified = await getMonerailsCollection(collection.id);
-  if (verified.status !== "succeeded" || verified.currency !== "GNF"
-      || verified.amount !== collection.amount
+  if (verified.currency !== "GNF" || verified.amount !== collection.amount
       || verified.client_reference !== collection.client_reference
-      || !verified.client_reference) {
+      || !verified.client_reference || verified.status !== collection.status) {
     throw new Error("MONERAILS_COLLECTION_VERIFICATION_FAILED");
   }
 
   const paymentIntentId = verified.client_reference;
+  if (verified.status === "failed" || verified.status === "expired") {
+    const { createClient } = await import("@supabase/supabase-js");
+    const url = process.env.SUPABASE_URL;
+    const secret = process.env.SUPABASE_SECRET_KEY;
+    if (!url || !secret) throw new Error("SUPABASE_SECRET_KEY_NOT_CONFIGURED");
+    const admin = createClient(url, secret, { auth: { autoRefreshToken: false, persistSession: false } });
+    const { data: intent, error } = await admin.from("payment_intents")
+      .select("ticket_order_id,provider,provider_reference")
+      .eq("id", paymentIntentId).maybeSingle();
+    if (error || !intent || intent.provider !== "monerails" || intent.provider_reference !== verified.id) {
+      throw new Error("PAYMENT_INTENT_NOT_MATCHED");
+    }
+    await admin.from("payment_intents").update({ status: verified.status, updated_at: new Date().toISOString() }).eq("id", paymentIntentId);
+    await admin.from("wifi_ticket_orders").update({ status: verified.status, updated_at: new Date().toISOString() }).eq("id", intent.ticket_order_id);
+    return { status: verified.status, paymentIntentId };
+  }
+  if (verified.status !== "succeeded" || event.type !== "collection.succeeded") {
+    return { status: "ignored_non_final_event" };
+  }
   const payloadDigest = createHash("sha256").update(rawBody).digest("hex");
   return fulfilVerifiedOnlinePayment({
     paymentIntentId,
