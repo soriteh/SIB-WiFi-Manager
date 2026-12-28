@@ -257,31 +257,31 @@ create policy "profiles_update_self" on public.profiles for update using (id = a
 create policy "organizations_select_member" on public.organizations for select using (private.is_org_member(id));
 create policy "members_select_org" on public.organization_members for select using (private.is_org_member(organization_id));
 
-create policy "clients_select_org" on public.clients for select using (public.is_org_member(organization_id));
-create policy "clients_insert_org" on public.clients for insert with check (public.is_org_member(organization_id));
-create policy "clients_update_org" on public.clients for update using (public.is_org_member(organization_id)) with check (public.is_org_member(organization_id));
+create policy "clients_select_org" on public.clients for select using (private.is_org_member(organization_id));
+create policy "clients_insert_org" on public.clients for insert with check (private.is_org_member(organization_id));
+create policy "clients_update_org" on public.clients for update using (private.is_org_member(organization_id)) with check (private.is_org_member(organization_id));
 
 create policy "client_users_select_org" on public.client_users for select using (
-  exists (select 1 from public.clients c where c.id = client_id and public.is_org_member(c.organization_id))
+  exists (select 1 from public.clients c where c.id = client_id and private.is_org_member(c.organization_id))
 );
 
-create policy "sites_select_org" on public.sites for select using (public.is_org_member(organization_id));
-create policy "sites_insert_org" on public.sites for insert with check (public.is_org_member(organization_id));
-create policy "sites_update_org" on public.sites for update using (public.is_org_member(organization_id)) with check (public.is_org_member(organization_id));
+create policy "sites_select_org" on public.sites for select using (private.is_org_member(organization_id));
+create policy "sites_insert_org" on public.sites for insert with check (private.is_org_member(organization_id));
+create policy "sites_update_org" on public.sites for update using (private.is_org_member(organization_id)) with check (private.is_org_member(organization_id));
 
-create policy "wallets_select_org" on public.credit_wallets for select using (public.is_org_member(organization_id));
-create policy "rates_select_org" on public.exchange_rates for select using (public.is_org_member(organization_id));
-create policy "routers_select_org" on public.routers for select using (public.is_org_member(organization_id));
-create policy "routers_insert_org" on public.routers for insert with check (public.is_org_member(organization_id));
-create policy "routers_update_org" on public.routers for update using (public.is_org_member(organization_id)) with check (public.is_org_member(organization_id));
+create policy "wallets_select_org" on public.credit_wallets for select using (private.is_org_member(organization_id));
+create policy "rates_select_org" on public.exchange_rates for select using (private.is_org_member(organization_id));
+create policy "routers_select_org" on public.routers for select using (private.is_org_member(organization_id));
+create policy "routers_insert_org" on public.routers for insert with check (private.is_org_member(organization_id));
+create policy "routers_update_org" on public.routers for update using (private.is_org_member(organization_id)) with check (private.is_org_member(organization_id));
 
-create policy "credit_transactions_select_org" on public.credit_transactions for select using (public.is_org_member(organization_id));
-create policy "subscriptions_select_org" on public.router_subscriptions for select using (public.is_org_member(organization_id));
-create policy "tunnel_sessions_select_org" on public.tunnel_sessions for select using (public.is_org_member(organization_id));
-create policy "installations_select_org" on public.installations for select using (public.is_org_member(organization_id));
-create policy "installations_insert_org" on public.installations for insert with check (public.is_org_member(organization_id));
-create policy "installations_update_org" on public.installations for update using (public.is_org_member(organization_id)) with check (public.is_org_member(organization_id));
-create policy "audit_logs_select_org" on public.audit_logs for select using (public.is_org_member(organization_id));
+create policy "credit_transactions_select_org" on public.credit_transactions for select using (private.is_org_member(organization_id));
+create policy "subscriptions_select_org" on public.router_subscriptions for select using (private.is_org_member(organization_id));
+create policy "tunnel_sessions_select_org" on public.tunnel_sessions for select using (private.is_org_member(organization_id));
+create policy "installations_select_org" on public.installations for select using (private.is_org_member(organization_id));
+create policy "installations_insert_org" on public.installations for insert with check (private.is_org_member(organization_id));
+create policy "installations_update_org" on public.installations for update using (private.is_org_member(organization_id)) with check (private.is_org_member(organization_id));
+create policy "audit_logs_select_org" on public.audit_logs for select using (private.is_org_member(organization_id));
 
 -- Financial writes and privileged router provisioning must go through backend service-role
 -- endpoints / database functions. No client INSERT/UPDATE/DELETE policy is intentionally
