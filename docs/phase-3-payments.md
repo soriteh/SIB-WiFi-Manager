@@ -21,7 +21,7 @@ La migration `0005_payment_intents_and_topups.sql` prépare un socle de paiement
 3. Le client est redirigé vers le checkout ou suit les instructions Mobile Money.
 4. Le webhook arrive sur le backend.
 5. Le backend vérifie la signature, l'identité du marchand, la référence, le montant, la devise et l'état auprès du fournisseur.
-6. Après validation seulement, le backend appelle `private.confirm_credit_topup` avec le client Supabase utilisant la clé `service_role`.
+6. Après validation seulement, le backend appelle le RPC public `confirm_credit_topup` (wrapper invoker réservé à `service_role`) avec le client Supabase utilisant la clé `service_role`.
 7. La fonction SQL crédite le portefeuille et journalise l'opération de façon atomique et idempotente.
 
 ## Sécurité impérative
