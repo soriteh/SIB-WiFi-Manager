@@ -3,13 +3,14 @@
 ## Parcours client
 - Le frontend expose la route publique `/ticket-claim`, sans connexion Supabase.
 - Le lien de notification transporte le jeton dans le fragment : `https://DOMAINE_CLIENT/ticket-claim#token=<JETON>`.
-- Le navigateur lit le fragment, le retire immédiatement de l'historique avec `history.replaceState`, puis transmet le jeton dans le corps JSON de `POST /api/v1/ticket-delivery/claim`.
+- Le navigateur lit le fragment et le retire immédiatement de l'historique avec `history.replaceState`. Le client doit ensuite cliquer explicitement sur « Récupérer mes tickets » ; le jeton est transmis dans le corps JSON de `POST /api/v1/ticket-delivery/claim`.
 - Le jeton n'est jamais placé dans la query string, dans un chemin d'URL, dans `localStorage` ou dans `sessionStorage`.
 - Le client voit ses codes, noms d'utilisateur, mots de passe, durée et volume du forfait. Il peut copier chaque champ ou imprimer ses tickets.
 - Le portail distingue lien manquant, expiré/déjà utilisé et indisponibilité technique.
 
 ## Sécurité
 - Le endpoint et la transaction SQL de consommation restent les autorités de validation : le frontend n'accorde aucun ticket.
+- La récupération ne se déclenche pas au chargement de la page : le clic explicite évite qu'un scanner de liens ou un préchargement de navigateur consomme le jeton à la place du client.
 - La page utilise `cache: no-store`, n'envoie pas de cookies et ne conserve pas les identifiants après fermeture/actualisation.
 - Le jeton brut est retiré de la barre d'adresse avant l'appel API ; l'API ne le reçoit que dans le corps POST.
 - Le backend doit être servi en HTTPS et le reverse proxy/WAF doit appliquer une limitation de débit sur la récupération.
