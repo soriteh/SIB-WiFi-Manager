@@ -74,18 +74,20 @@ export default function ManagementPage({ section }: { section: string }) {
     }
     if (activeOrg !== organizationId) setOrganizationId(activeOrg);
 
-    const [clientResult, siteResult, routerResult, walletResult] = await Promise.all([
+    const [clientResult, siteResult, routerResult, walletResult, teamResult] = await Promise.all([
       db.from("clients").select("id,name,phone,email,address,status").eq("organization_id", activeOrg).order("created_at", { ascending: false }),
       db.from("sites").select("id,client_id,name,address,status").eq("organization_id", activeOrg).order("created_at", { ascending: false }),
       db.from("routers").select("id,client_id,site_id,display_name,model,subscription_status,tunnel_status,hotspot_status").eq("organization_id", activeOrg).order("created_at", { ascending: false }),
       db.from("credit_wallets").select("id,owner_user_id,owner_client_id,balance_credits").eq("organization_id", activeOrg),
+      db.from("organization_members").select("organization_id,user_id,role,is_active").eq("organization_id", activeOrg).eq("is_active", true),
     ]);
-    const queryError = clientResult.error ?? siteResult.error ?? routerResult.error ?? walletResult.error;
+    const queryError = clientResult.error ?? siteResult.error ?? routerResult.error ?? walletResult.error ?? teamResult.error;
     if (queryError) setError(queryError.message);
     setClients((clientResult.data ?? []) as Client[]);
     setSites((siteResult.data ?? []) as Site[]);
     setRouters((routerResult.data ?? []) as RouterRow[]);
     setWallets((walletResult.data ?? []) as Wallet[]);
+    setTeamMembers((teamResult.data ?? []) as TeamMember[]);
     setLoading(false);
   }, [db, organizationId]);
 
@@ -171,9 +173,20 @@ export default function ManagementPage({ section }: { section: string }) {
     return <section className="management-page">
       <div className="page-heading"><div><div className="eyebrow">ÉQUIPE & ACCÈS</div><h1>Techniciens</h1><p>Comptes rattachés à votre organisation.</p></div><button className="secondary-button" onClick={() => void load()}><RefreshCw size={15}/> Actualiser</button></div>
       {error && <div className="management-alert error">{error}</div>}
-      <div className="management-grid"><article className="management-card"><div className="management-card-icon"><Users size={18}/></div><b>{teamMembers.filter(m => m.role === "technician").length}</b><small>Techniciens visibles dans vos appartenances</small></article><article className="management-card"><div className="management-card-icon"><ShieldCheckIcon/></div><b>{teamMembers.filter(m => m.role === "super_admin").length}</b><small>Administrateurs de l'organisation</small></article></div>
-      <div className="data-panel"><div className="data-panel-head"><h2>Membres de mon espace</h2>undefined
-      <p className="management-hint">La création et l'invitation de nouveaux comptes seront activées dans le module d'administration des utilisateurs, avec invitation Auth côté serveur.</p>
+      <div className="management-grid">
+        <article className="management-card"><div className="management-card-icon"><Users size={18}/></div><b>{teamMembers.filter(m => m.role === "technician").length}</b><small>Techniciens actifs dans cet espace</small></article>
+        <article className="management-card"><div className="management-card-icon"><ShieldCheckIcon/></div><b>{teamMembers.filter(m => m.role === "super_admin").length}</b><small>Administrateurs de l'organisation</small></article>
+      </div>
+      <div className="data-panel">
+        <div className="data-panel-head"><h2>Membres de mon espace</h2><span>{teamMembers.length} membre(s)</span></div>
+        {teamMembers.map(m => <div className="data-row" key={m.user_id}>
+          <div className="data-avatar">{m.role.slice(0,2).toUpperCase()}</div>
+          <div><b>{m.role === "super_admin" ? "Super administrateur" : m.role === "technician" ? "Technicien" : m.role === "client" ? "Client" : "Revendeur"}</b><small>Compte {m.user_id.slice(0,8)}… · {m.is_active ? "Actif" : "Inactif"}</small></div>
+          <span className="status-chip">{m.role}</span>
+        </div>)}
+        {!teamMembers.length && <div className="empty-state">Aucun membre visible.</div>}
+      </div>
+      <p className="management-hint">L'invitation et la création de comptes seront activées dans le module d'administration des utilisateurs, via une opération serveur protégée.</p>
     </section>;
   }
 
