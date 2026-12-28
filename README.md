@@ -100,3 +100,12 @@ La notification SMS, e-mail ou WhatsApp et les adaptateurs Mobile Money restent 
 Intégrations backend documentées et préparées pour Monerails (encaissement GNF Orange Money / MTN MoMo) et Chap Chap Pay (checkout E-Commerce, Orange Money / MTN MoMo et autres moyens affichés par le marchand). Les callbacks sont vérifiés par HMAC sur le corps brut, puis le statut et le montant sont relus côté fournisseur avant l'émission des tickets. Les clés test/live et secrets webhook restent côté serveur.
 
 La file de notification conserve le jeton de récupération chiffré ; l'envoi effectif SMS/e-mail/WhatsApp attend encore le raccordement d'un transport. Les fournisseurs sont inactifs tant que les secrets marchands ne sont pas configurés. Voir [docs/phase-8-payment-providers-guinea.md](docs/phase-8-payment-providers-guinea.md).
+
+
+### Migrations additionnelles (phases 8–9)
+
+- `0010_ticket_delivery_notification_outbox.sql` : file de notifications avec jeton chiffré.
+- `0011_atomic_ticket_delivery_token_issue.sql` : émission atomique du jeton hashé et de la notification.
+- `0012_bind_order_to_ticket_batch.sql` : rattachement explicite de chaque commande à son lot de tickets pour éviter toute confusion entre commandes.
+
+Appliquer les migrations dans l'ordre jusqu'à `0012` avant les tests de bout en bout.
