@@ -2,6 +2,7 @@ import "dotenv/config";
 import express from "express";
 import cors from "cors";
 import helmet from "helmet";
+import accountRouter from "./routes/account.js";
 
 const app = express();
 const port = Number(process.env.PORT ?? 4000);
@@ -14,6 +15,7 @@ app.get("/health", (_req, res) => {
   res.status(200).json({ service: "sib-wifi-manager-api", status: "ok", timestamp: new Date().toISOString() });
 });
 
+app.use("/api/v1", accountRouter);
 app.use((_req, res) => res.status(404).json({ error: "NOT_FOUND" }));
 
 app.listen(port, () => {
