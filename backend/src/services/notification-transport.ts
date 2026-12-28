@@ -19,8 +19,11 @@ function htmlEscape(value: string): string {
 }
 
 function normalizedPhone(value: string): string {
-  const phone = value.replace(/[\s().-]/g, "");
-  if (!/^\+[1-9]\d{7,14}$/.test(phone)) {
+  let phone = value.replace(/[\\s().-]/g, "");
+  if (phone.startsWith("00")) phone = "+" + phone.slice(2);
+  else if (/^224\\d{9}$/.test(phone)) phone = "+" + phone;
+  else if (/^6\\d{8}$/.test(phone)) phone = "+224" + phone;
+  if (!/^\\+[1-9]\\d{7,14}$/.test(phone)) {
     throw new NotificationDeliveryError("INVALID_E164_DESTINATION", false);
   }
   return phone;
