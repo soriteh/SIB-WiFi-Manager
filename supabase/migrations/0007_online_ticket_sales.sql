@@ -142,11 +142,11 @@ begin
 
   insert into public.wifi_ticket_orders(
     organization_id,plan_id,client_id,site_id,router_id,quantity,
-    unit_price_gnf,total_amount_gnf,buyer_name,buyer_phone,buyer_email
+    unit_price_gnf,total_amount_gnf,buyer_name,buyer_phone,buyer_email,idempotency_key
   ) values (
     v_plan.organization_id,v_plan.id,v_plan.client_id,v_plan.site_id,v_plan.router_id,
     p_quantity,v_plan.price_gnf,v_total,nullif(trim(p_buyer_name),''),
-    trim(p_buyer_phone),nullif(trim(p_buyer_email),'')
+    trim(p_buyer_phone),nullif(trim(p_buyer_email),''),p_idempotency_key
   ) returning id into v_order_id;
 
   insert into public.payment_intents(
