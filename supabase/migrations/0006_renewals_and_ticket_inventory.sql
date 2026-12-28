@@ -1,6 +1,32 @@
 -- Phase 4: subscription renewals and secure ticket inventory.
 begin;
 
+grant usage on schema private to service_role;
+
+
+-- Public invoker wrapper lets the trusted backend call the private payment routine
+-- through the Supabase Data API without exposing the private schema.
+create or replace function public.confirm_credit_topup(
+  p_payment_intent_id uuid,
+  p_provider_reference text,
+  p_provider_event_id text,
+  p_event_type text,
+  p_payload_digest text,
+  p_paid_amount_gnf numeric
+)
+returns jsonb
+language sql
+security invoker
+set search_path = ''
+as $
+  select private.confirm_credit_topup(
+    p_payment_intent_id,p_provider_reference,p_provider_event_id,
+    p_event_type,p_payload_digest,p_paid_amount_gnf
+  );
+$;
+revoke all on function public.confirm_credit_topup(uuid,text,text,text,text,numeric) from public,anon,authenticated;
+grant execute on function public.confirm_credit_topup(uuid,text,text,text,text,numeric) to service_role;
+
 -- A trusted scheduled worker calls this function. No direct cron.job writes.
 create or replace function private.process_due_router_renewals(p_grace_days integer default 3)
 returns jsonb
