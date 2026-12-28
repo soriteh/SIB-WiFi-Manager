@@ -89,7 +89,7 @@ function App() {
         </div>
       </aside>
 
-      <main className="main">
+      <main className={`main ${sidebarCollapsed ? "main-expanded" : ""}`}>
         <header className="topbar">
           <div className="top-left"><button className="menu-toggle" onClick={() => setSidebarOpen(true)} aria-label="Ouvrir le menu"><Menu/></button><div className="breadcrumb">SIB WiFi Manager <span>/</span> <b>{active}</b></div></div>
           <div className="top-actions"><label className="search"><Search size={16}/><input value={search} onChange={e => setSearch(e.target.value)} placeholder="Rechercher..."/></label><span className="top-status"><i/> Système initialisé</span><div className="avatar">SC</div></div>
