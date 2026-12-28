@@ -88,7 +88,6 @@ export async function processChapChapWebhook(rawBody: Buffer) {
 
   const paymentIntentId = event.order_id.startsWith("SIB-") ? event.order_id.slice(4) : "";
   if (!paymentIntentId) throw new Error("CHAPCHAP_ORDER_REFERENCE_INVALID");
-  const { encryptionPassword } = credentials();
   const payloadDigest = createHash("sha256").update(rawBody).digest("hex");
 
   if (verified.status?.code === "success") {
@@ -103,19 +102,6 @@ export async function processChapChapWebhook(rawBody: Buffer) {
     });
   }
 
-  if (["failed", "canceled", "expired", "error"].includes(verified.status?.code ?? "")) {
-    const url = process.env.SUPABASE_URL;
-    const secret = process.env.SUPABASE_SECRET_KEY;
-    if (!url || !secret) throw new Error("SUPABASE_SECRET_KEY_NOT_CONFIGURED");
-    const admin = createClient(url, secret, { auth: { autoRefreshToken: false, persistSession: false } });
-    const { data: intent, error } = await admin.from("payment_intents")
-      .select("ticket_order_id,provider,provider_reference").eq("id", paymentIntentId).maybeSingle();
-    if (error || !intent || intent.provider !== "chap_chap_pay"
-        || intent.provider_reference !== verified.operation_id) throw new Error("PAYMENT_INTENT_NOT_MATCHED");
-    const status = verified.status.code === "expired" ? "expired" : "failed";
-    await admin.from("payment_intents").update({ status, updated_at: new Date().toISOString() }).eq("id", paymentIntentId);
-    await admin.from("wifi_ticket_orders").update({ status, updated_at: new Date().toISOString() }).eq("id", intent.ticket_order_id);
-    return { status, paymentIntentId };
-  }
+  // Non-success callbacks are not final: the provider may later send success.
   return { status: "pending" };
 }
