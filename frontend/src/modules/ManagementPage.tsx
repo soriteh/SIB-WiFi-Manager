@@ -3,6 +3,7 @@ import { Building2, CircleDollarSign, LoaderCircle, MapPin, Plus, RefreshCw, Rou
 import { supabase } from "../lib/supabase";
 
 type Membership = { organization_id: string; role: string; is_active: boolean };
+type TeamMember = { organization_id: string; user_id: string; role: string; is_active: boolean };
 type Client = { id: string; name: string; phone: string | null; email: string | null; address: string | null; status: string };
 type Site = { id: string; client_id: string; name: string; address: string | null; status: string };
 type RouterRow = { id: string; client_id: string; site_id: string; display_name: string; model: string | null; subscription_status: string; tunnel_status: string; hotspot_status: string };
@@ -12,6 +13,7 @@ export default function ManagementPage({ section }: { section: string }) {
   const db = supabase;
   const [userId, setUserId] = useState("");
   const [memberships, setMemberships] = useState<Membership[]>([]);
+  const [teamMembers, setTeamMembers] = useState<TeamMember[]>([]);
   const [organizationId, setOrganizationId] = useState("");
   const [clients, setClients] = useState<Client[]>([]);
   const [sites, setSites] = useState<Site[]>([]);
@@ -169,8 +171,8 @@ export default function ManagementPage({ section }: { section: string }) {
     return <section className="management-page">
       <div className="page-heading"><div><div className="eyebrow">ÉQUIPE & ACCÈS</div><h1>Techniciens</h1><p>Comptes rattachés à votre organisation.</p></div><button className="secondary-button" onClick={() => void load()}><RefreshCw size={15}/> Actualiser</button></div>
       {error && <div className="management-alert error">{error}</div>}
-      <div className="management-grid"><article className="management-card"><div className="management-card-icon"><Users size={18}/></div><b>{memberships.filter(m => m.role === "technician").length}</b><small>Techniciens visibles dans vos appartenances</small></article><article className="management-card"><div className="management-card-icon"><ShieldCheckIcon/></div><b>{memberships.filter(m => m.role === "super_admin").length}</b><small>Administrateurs de l'organisation</small></article></div>
-      <div className="data-panel"><div className="data-panel-head"><h2>Membres de mon espace</h2><span>{memberships.length} appartenance(s)</span></div>{memberships.map((m,i)=><div className="data-row" key={m.organization_id}><div className="data-avatar">{m.role.slice(0,2).toUpperCase()}</div><div><b>{m.role === "super_admin" ? "Super administrateur" : m.role === "technician" ? "Technicien" : m.role === "client" ? "Client" : "Revendeur"}</b><small>Organisation {m.organization_id.slice(0,8)}… · {m.is_active ? "Actif" : "Inactif"}</small></div><span className="status-chip">{m.role}</span></div>)}</div>
+      <div className="management-grid"><article className="management-card"><div className="management-card-icon"><Users size={18}/></div><b>{teamMembers.filter(m => m.role === "technician").length}</b><small>Techniciens visibles dans vos appartenances</small></article><article className="management-card"><div className="management-card-icon"><ShieldCheckIcon/></div><b>{teamMembers.filter(m => m.role === "super_admin").length}</b><small>Administrateurs de l'organisation</small></article></div>
+      <div className="data-panel"><div className="data-panel-head"><h2>Membres de mon espace</h2>undefined
       <p className="management-hint">La création et l'invitation de nouveaux comptes seront activées dans le module d'administration des utilisateurs, avec invitation Auth côté serveur.</p>
     </section>;
   }
