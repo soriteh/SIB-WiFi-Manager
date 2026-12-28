@@ -25,7 +25,7 @@ Le statut `submitted` signifie que l'API du fournisseur a accepté la soumission
 - `TICKET_CLAIM_BASE_URL` : origine HTTPS du frontend.
 - Resend : `RESEND_API_KEY`, `RESEND_FROM`.
 - WhatsApp : `WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_GRAPH_API_VERSION`, `WHATSAPP_TICKET_TEMPLATE_NAME`, `WHATSAPP_TICKET_TEMPLATE_LANGUAGE`.
-- Twilio : `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_SMS_SENDER_ID`, éventuellement `TWILIO_STATUS_CALLBACK_URL`.
+- Twilio : `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_SMS_SENDER_ID`.
 - `SCHEDULER_SECRET` protège le worker.
 
 ## Déploiement
