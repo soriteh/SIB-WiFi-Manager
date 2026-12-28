@@ -93,3 +93,10 @@ La migration `0008_atomic_online_ticket_fulfilment.sql` ajoute une transaction d
 Ajout d'un jeton de récupération aléatoire, stocké uniquement sous forme de hash, valable 30 minutes et consommable une seule fois. L'API `POST /api/v1/ticket-delivery/claim` restitue les identifiants après consommation atomique du jeton et déchiffrement côté serveur. Aucun secret n'est envoyé dans l'URL.
 
 La notification SMS, e-mail ou WhatsApp et les adaptateurs Mobile Money restent à connecter avec les API officielles. Appliquer la migration `0009_one_time_ticket_delivery.sql` après les migrations précédentes. Voir [docs/phase-7-secure-ticket-delivery.md](docs/phase-7-secure-ticket-delivery.md).
+
+
+## Phase 8 — Paiements Guinée
+
+Intégrations backend documentées et préparées pour Monerails (encaissement GNF Orange Money / MTN MoMo) et Chap Chap Pay (checkout E-Commerce, Orange Money / MTN MoMo et autres moyens affichés par le marchand). Les callbacks sont vérifiés par HMAC sur le corps brut, puis le statut et le montant sont relus côté fournisseur avant l'émission des tickets. Les clés test/live et secrets webhook restent côté serveur.
+
+La file de notification conserve le jeton de récupération chiffré ; l'envoi effectif SMS/e-mail/WhatsApp attend encore le raccordement d'un transport. Les fournisseurs sont inactifs tant que les secrets marchands ne sont pas configurés. Voir [docs/phase-8-payment-providers-guinea.md](docs/phase-8-payment-providers-guinea.md).
