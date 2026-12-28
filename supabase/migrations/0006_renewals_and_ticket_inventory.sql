@@ -76,10 +76,6 @@ begin
     order by er.effective_from desc limit 1;
 
     if v_balance is not null and v_rate is not null and v_balance >= v_sub.monthly_credits then
-      update public.credit_wallets
-      set balance_credits = balance_credits - v_sub.monthly_credits, updated_at = now()
-      where id = v_sub.payer_wallet_id;
-
       insert into public.credit_transactions(
         organization_id,wallet_id,router_id,transaction_type,credits_delta,
         gnf_per_credit,amount_gnf,period_start,period_end,idempotency_key,description
@@ -92,6 +88,9 @@ begin
       returning id into v_tx;
 
       if v_tx is not null then
+        update public.credit_wallets
+        set balance_credits = balance_credits - v_sub.monthly_credits, updated_at = now()
+        where id = v_sub.payer_wallet_id;
         update public.router_subscriptions
         set status='active',period_start=v_period_start,period_end=v_period_end,updated_at=now()
         where id=v_sub.id;
