@@ -74,32 +74,28 @@ export async function fulfilVerifiedOnlinePayment(payment: VerifiedOnlinePayment
     p_tickets: tickets,
   });
   if (error || !data) throw new Error(error?.message ?? "ONLINE_TICKET_FULFILMENT_FAILED");
-  if (data.status !== "fulfilled") return data;
+  if (data.status !== "fulfilled" && data.status !== "already_fulfilled") return data;
 
-  // The raw token is returned only to the trusted provider adapter for delivery.
-  // Only its SHA-256 digest is stored. No SMS/WhatsApp/email is sent by this module.
+  // Store only a hash for validation and AES-GCM ciphertext in the notification outbox.
+  // The raw token never leaves this trusted backend process.
   const deliveryToken = randomBytes(32).toString("base64url");
   const tokenHash = createHash("sha256").update(deliveryToken).digest("hex");
   const expiresAt = new Date(Date.now() + 30 * 60 * 1000).toISOString();
-  const { error: tokenError } = await admin.from("ticket_delivery_tokens").insert({
-    order_id: data.order_id, token_hash: tokenHash, expires_at: expiresAt,
-  });
-  if (tokenError) throw new Error("DELIVERY_TOKEN_CREATION_FAILED");
-
   const { data: buyer, error: buyerError } = await admin.from("wifi_ticket_orders")
     .select("buyer_phone,buyer_email").eq("id", data.order_id).single();
   if (buyerError || !buyer) throw new Error("DELIVERY_DESTINATION_NOT_FOUND");
   const channel = buyer.buyer_email ? "email" : "sms";
   const destination = buyer.buyer_email ?? buyer.buyer_phone;
-  const { error: outboxError } = await admin.from("ticket_delivery_notifications").insert({
-    order_id: data.order_id,
-    channel,
-    destination,
-    token_ciphertext: encrypt(deliveryToken, key),
-    expires_at: expiresAt,
+  const { error: issueError } = await admin.rpc("issue_ticket_delivery_token", {
+    p_order_id: data.order_id,
+    p_token_hash: tokenHash,
+    p_token_ciphertext: encrypt(deliveryToken, key),
+    p_channel: channel,
+    p_destination: destination,
+    p_expires_at: expiresAt,
   });
-  if (outboxError) throw new Error("DELIVERY_NOTIFICATION_QUEUE_FAILED");
-  return { ...data, deliveryQueued: true, deliveryTokenExpiresAt: expiresAt };
+  if (issueError) throw new Error("DELIVERY_TOKEN_AND_NOTIFICATION_QUEUE_FAILED");
+  return { ...data, deliveryQueued: true, notificationChannel: channel, deliveryTokenExpiresAt: expiresAt };
 }
 
 export function decryptTicketPassword(ciphertext: string) {
