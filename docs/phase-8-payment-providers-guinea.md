@@ -31,6 +31,7 @@ Exemple Monerails :
   "quantity": 1,
   "buyerName": "Client Exemple",
   "buyerPhone": "2246XXXXXXXX",
+  "buyerWhatsAppOptIn": true,
   "provider": "monerails",
   "operator": "ORANGE"
 }
@@ -43,6 +44,7 @@ Exemple Chap Chap Pay :
   "quantity": 1,
   "buyerName": "Client Exemple",
   "buyerPhone": "2246XXXXXXXX",
+  "buyerEmail": "client@example.com",
   "provider": "chap_chap_pay"
 }
 ```
