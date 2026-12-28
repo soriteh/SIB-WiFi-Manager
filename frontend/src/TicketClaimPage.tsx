@@ -72,22 +72,24 @@ export default function TicketClaimPage() {
       const body = await response.json().catch(() => ({}));
       if (!response.ok) {
         if (response.status === 400 || response.status === 410) {
+          tokenRef.current = null;
           setStatus("invalid");
           return;
         }
         throw new Error("DELIVERY_REQUEST_FAILED");
       }
       if (!Array.isArray(body.tickets) || body.tickets.length === 0) {
+        tokenRef.current = null;
         setStatus("invalid");
         return;
       }
+      tokenRef.current = null;
       setResult(body as ClaimResponse);
       setStatus("success");
     } catch {
       setStatus("error");
     } finally {
       claimingRef.current = false;
-      tokenRef.current = null;
     }
   }
 
@@ -148,7 +150,8 @@ export default function TicketClaimPage() {
           <section className="claim-state">
             <AlertCircle size={32}/>
             <h1>Récupération indisponible</h1>
-            <p>Le service ne peut pas traiter votre demande pour le moment. Le lien peut avoir été consommé si la connexion a été interrompue. Contactez l'assistance avec votre référence de paiement.</p>
+            <p>Le service ne peut pas traiter votre demande pour le moment. Vous pouvez réessayer si la connexion a été interrompue.</p>
+            {tokenRef.current && <button className="claim-action" onClick={() => void claimTickets()}>Réessayer</button>}
           </section>
         )}
 
