@@ -11,9 +11,10 @@ function providerError(response: Response, prefix: string): NotificationDelivery
 }
 
 function htmlEscape(value: string): string {
-  return value.replace(/[&<>"']/g, character => ({
+  const replacements: Record<string, string> = {
     "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
-  })[character] ?? character);
+  };
+  return value.replace(/[&<>"']/g, character => replacements[character] ?? character);
 }
 
 function normalizedPhone(value: string): string {
