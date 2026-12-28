@@ -80,3 +80,9 @@ Voir [docs/phase-4-renewals-invites-tickets.md](docs/phase-4-renewals-invites-ti
 La migration `0007_online_ticket_sales.sql` ajoute un catalogue de forfaits, les commandes directes et les intentions de paiement sans portefeuille. L'API expose `GET /api/v1/ticket-plans` et `POST /api/v1/ticket-orders`. Les commandes sont idempotentes via l'en-tête `Idempotency-Key`.
 
 **Important :** les adaptateurs Orange Money, MTN MoMo, Chap Chap Pay et Monerails ne sont pas encore branchés. L'API ne fabrique aucun lien de paiement et ne délivre aucun ticket avant confirmation opérateur authentifiée. Voir [docs/phase-5-online-ticket-sales.md](docs/phase-5-online-ticket-sales.md).
+
+## Phase 6 — Confirmation et délivrance atomique
+
+La migration `0008_atomic_online_ticket_fulfilment.sql` ajoute une transaction de confirmation serveur : vérification du montant, verrouillage commande/paiement, déduplication de l'événement, création du lot et des tickets, puis passage de la commande à `fulfilled`. Le service `backend/src/services/online-ticket-fulfilment.ts` prépare les identifiants aléatoires, hashés et chiffrés.
+
+**Aucune notification opérateur n'est encore acceptée directement** : l'appel doit provenir d'un adaptateur qui vérifie les signatures et le statut final avec les spécifications marchandes officielles. Le mécanisme sécurisé de remise des identifiants à l'acheteur reste à réaliser. Voir [docs/phase-6-payment-confirmation-fulfilment.md](docs/phase-6-payment-confirmation-fulfilment.md).
