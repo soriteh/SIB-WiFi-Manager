@@ -123,6 +123,6 @@ Le backend comprend un worker protégé pour la file de livraison : `POST /inter
 
 Le statut `submitted` confirme l'acceptation par l'API du fournisseur, pas encore la réception sur l'appareil du client. Les reçus finaux doivent être raccordés aux webhooks des fournisseurs. En Guinée, vérifier les règles Twilio et faire préenregistrer le Sender ID avant d'activer le SMS.
 
-Appliquer les migrations `0013_notification_worker.sql` et `0014_whatsapp_delivery_consent.sql` après `0012`. Configurer les variables backend listées dans `backend/.env.example`. Le worker n'enverra rien tant que les secrets fournisseurs ne sont pas configurés.
+Appliquer les migrations `0013_notification_worker.sql`, `0014_whatsapp_delivery_consent.sql` et `0015_notification_consent_enforcement.sql` après `0012`. Configurer les variables backend listées dans `backend/.env.example`. Le worker n'enverra rien tant que les secrets fournisseurs ne sont pas configurés.
 
 Voir [docs/phase-10-notification-worker.md](docs/phase-10-notification-worker.md).
