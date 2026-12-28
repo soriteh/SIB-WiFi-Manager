@@ -3,9 +3,7 @@ import { requireAuth } from "../middleware/require-auth.js";
 
 const router = Router();
 
-router.use(requireAuth);
-
-router.get("/me", async (req, res) => {
+router.get("/me", requireAuth, async (req, res) => {
   const client = req.supabaseUserClient!;
   const user = req.authUser!;
 
@@ -26,7 +24,7 @@ router.get("/me", async (req, res) => {
   });
 });
 
-router.get("/clients", async (req, res) => {
+router.get("/clients", requireAuth, async (req, res) => {
   const client = req.supabaseUserClient!;
   const { data, error } = await client
     .from("clients")
@@ -41,7 +39,7 @@ router.get("/clients", async (req, res) => {
   res.json({ data: data ?? [] });
 });
 
-router.get("/sites", async (req, res) => {
+router.get("/sites", requireAuth, async (req, res) => {
   const client = req.supabaseUserClient!;
   const { data, error } = await client
     .from("sites")
@@ -56,7 +54,7 @@ router.get("/sites", async (req, res) => {
   res.json({ data: data ?? [] });
 });
 
-router.get("/routers", async (req, res) => {
+router.get("/routers", requireAuth, async (req, res) => {
   const client = req.supabaseUserClient!;
   const { data, error } = await client
     .from("routers")
