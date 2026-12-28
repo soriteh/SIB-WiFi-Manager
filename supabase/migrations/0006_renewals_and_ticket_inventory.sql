@@ -57,8 +57,8 @@ begin
     from public.router_subscriptions s
     where s.status in ('active','grace') and s.period_end <= now()
     order by s.period_end
-    for update of s skip locked
     limit 500
+    for update of s skip locked
   loop
     v_processed := v_processed + 1;
     v_period_start := v_sub.period_end;
