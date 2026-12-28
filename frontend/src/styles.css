@@ -50,3 +50,7 @@
 .claim-footer{border-top:1px solid var(--line);padding-top:16px;margin-top:22px;color:#7187a4;font-size:8px;text-align:center;letter-spacing:.4px}
 @media(max-width:560px){.claim-screen{padding:12px}.claim-card{padding:19px 15px}.claim-ticket-list{grid-template-columns:1fr}.claim-success{align-items:flex-start;flex-wrap:wrap}.claim-print{margin-left:55px}.claim-state{min-height:260px}}
 @media print{body{background:#fff!important}.claim-screen{display:block;padding:0;background:#fff!important;color:#111}.claim-card{width:100%;padding:0;background:#fff!important;border:0;box-shadow:none;color:#111}.claim-brand,.claim-success h1,.claim-ticket,.claim-voucher,.claim-credentials b,.claim-ticket-meta b{color:#111!important}.claim-brand small,.claim-success p,.claim-ticket-meta,.claim-credentials small,.claim-footer{color:#555!important}.claim-security,.claim-print,.claim-copy-all,.claim-credentials button,.claim-foot{display:none!important}.claim-ticket-list{grid-template-columns:repeat(2,minmax(0,1fr))}.claim-ticket{background:#fff!important;border:1px solid #bbb;break-inside:avoid}.claim-voucher{border-color:#bbb}.claim-footer{border-color:#ddd}}
+
+.claim-action{display:inline-flex;align-items:center;justify-content:center;gap:8px;margin-top:22px;padding:12px 18px;border:0;border-radius:8px;background:linear-gradient(135deg,#086bd0,#0057b9);color:#fff;font-size:11px;font-weight:700;box-shadow:0 8px 24px rgba(0,87,185,.25)}
+.claim-action:hover{filter:brightness(1.1)}
+.claim-expiry{margin-top:13px;color:#8097b5;font-size:9px}
