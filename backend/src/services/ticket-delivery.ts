@@ -85,7 +85,21 @@ export async function fulfilVerifiedOnlinePayment(payment: VerifiedOnlinePayment
     order_id: data.order_id, token_hash: tokenHash, expires_at: expiresAt,
   });
   if (tokenError) throw new Error("DELIVERY_TOKEN_CREATION_FAILED");
-  return { ...data, deliveryToken, deliveryTokenExpiresAt: expiresAt };
+
+  const { data: buyer, error: buyerError } = await admin.from("wifi_ticket_orders")
+    .select("buyer_phone,buyer_email").eq("id", data.order_id).single();
+  if (buyerError || !buyer) throw new Error("DELIVERY_DESTINATION_NOT_FOUND");
+  const channel = buyer.buyer_email ? "email" : "sms";
+  const destination = buyer.buyer_email ?? buyer.buyer_phone;
+  const { error: outboxError } = await admin.from("ticket_delivery_notifications").insert({
+    order_id: data.order_id,
+    channel,
+    destination,
+    token_ciphertext: encrypt(deliveryToken, key),
+    expires_at: expiresAt,
+  });
+  if (outboxError) throw new Error("DELIVERY_NOTIFICATION_QUEUE_FAILED");
+  return { ...data, deliveryQueued: true, deliveryTokenExpiresAt: expiresAt };
 }
 
 export function decryptTicketPassword(ciphertext: string) {
