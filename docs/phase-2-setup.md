@@ -7,6 +7,7 @@ Appliquer les migrations dans cet ordre :
 1. `supabase/migrations/0001_initial_core.sql`
 2. `supabase/migrations/0002_harden_tenant_rls.sql`
 3. `supabase/migrations/0003_atomic_router_registration.sql`
+4. `supabase/migrations/0004_technician_client_isolation.sql`
 
 La migration 0003 impose le paiement du premier mois lors de l'enregistrement d'un routeur. Le tarif mensuel est défini dans `organizations.router_monthly_credits` et le taux dans `exchange_rates`.
 
@@ -58,6 +59,8 @@ L'interface appelle la fonction RPC `register_router_with_first_month`. Cette fo
 - inscrit une trace d'audit.
 
 Le tunnel VPN n'est pas créé par cette opération. Il sera provisionné séparément au moyen d'un script propre au routeur, collé dans WinBox.
+
+La migration 0004 limite chaque technicien à ses clients affectés (`assigned_technician_id`). Le Super Admin conserve la visibilité globale. Les portefeuilles et journaux sont également filtrés selon le propriétaire et le portefeuille client affecté.
 
 ## 6. Limites de cette phase
 - Les invitations de techniciens et clients via Auth Admin ne sont pas encore développées.
