@@ -72,9 +72,15 @@ router.post("/notifications/run", async (req, res) => {
   for (const item of claimed as Array<{
     id: string; order_id: string; channel: "email" | "whatsapp" | "sms";
     destination: string; token_ciphertext: string; expires_at: string;
-    buyer_name: string | null; attempts: number;
+    buyer_name: string | null; buyer_whatsapp_opt_in: boolean; buyer_sms_opt_in: boolean; attempts: number;
   }>) {
     try {
+      if (item.channel === "whatsapp" && !item.buyer_whatsapp_opt_in) {
+        throw new NotificationDeliveryError("WHATSAPP_CONSENT_NOT_RECORDED", false);
+      }
+      if (item.channel === "sms" && !item.buyer_sms_opt_in) {
+        throw new NotificationDeliveryError("SMS_CONSENT_NOT_RECORDED", false);
+      }
       if (new Date(item.expires_at).getTime() <= Date.now()) {
         throw new NotificationDeliveryError("DELIVERY_TOKEN_EXPIRED", false);
       }
