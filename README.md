@@ -86,3 +86,10 @@ La migration `0007_online_ticket_sales.sql` ajoute un catalogue de forfaits, les
 La migration `0008_atomic_online_ticket_fulfilment.sql` ajoute une transaction de confirmation serveur : vérification du montant, verrouillage commande/paiement, déduplication de l'événement, création du lot et des tickets, puis passage de la commande à `fulfilled`. Le service `backend/src/services/online-ticket-fulfilment.ts` prépare les identifiants aléatoires, hashés et chiffrés.
 
 **Aucune notification opérateur n'est encore acceptée directement** : l'appel doit provenir d'un adaptateur qui vérifie les signatures et le statut final avec les spécifications marchandes officielles. Le mécanisme sécurisé de remise des identifiants à l'acheteur reste à réaliser. Voir [docs/phase-6-payment-confirmation-fulfilment.md](docs/phase-6-payment-confirmation-fulfilment.md).
+
+
+## Phase 7 — Livraison sécurisée des tickets
+
+Ajout d'un jeton de récupération aléatoire, stocké uniquement sous forme de hash, valable 30 minutes et consommable une seule fois. L'API `POST /api/v1/ticket-delivery/claim` restitue les identifiants après consommation atomique du jeton et déchiffrement côté serveur. Aucun secret n'est envoyé dans l'URL.
+
+La notification SMS, e-mail ou WhatsApp et les adaptateurs Mobile Money restent à connecter avec les API officielles. Appliquer la migration `0009_one_time_ticket_delivery.sql` après les migrations précédentes. Voir [docs/phase-7-secure-ticket-delivery.md](docs/phase-7-secure-ticket-delivery.md).
