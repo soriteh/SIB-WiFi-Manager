@@ -46,7 +46,7 @@ export default function TicketClaimPage() {
       window.history.replaceState(null, "", window.location.pathname + window.location.search);
     }
 
-    const token = tokenRef.current;
+    const token = tokenRef.current ?? "";
     if (!/^[A-Za-z0-9_-]{40,60}$/.test(token)) {
       setStatus("missing");
       return;
