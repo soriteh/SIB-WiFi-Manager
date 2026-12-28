@@ -42,6 +42,7 @@ create table if not exists public.wifi_ticket_orders (
   status text not null default 'pending_payment'
     check (status in ('pending_payment','paid','fulfilled','failed','expired','refunded')),
   payment_intent_id uuid unique references public.payment_intents(id) on delete restrict,
+  idempotency_key text not null,
   fulfilled_at timestamptz,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
@@ -64,7 +65,7 @@ create unique index if not exists payment_intents_ticket_order_uq
 
 create index if not exists wifi_ticket_plans_public_idx
   on public.wifi_ticket_plans(organization_id,client_id,is_active,display_order);
-create index if not exists wifi_ticket_orders_status_created_idx
+create unique index if not exists wifi_ticket_orders_idempotency_uq\n  on public.wifi_ticket_orders(organization_id,idempotency_key);\ncreate index if not exists wifi_ticket_orders_status_created_idx
   on public.wifi_ticket_orders(status,created_at);
 
 alter table public.wifi_ticket_plans enable row level security;
