@@ -8,16 +8,20 @@ import {
   Wifi, X
 } from "lucide-react";
 
-type Section = "Vue générale" | "Routeurs" | "Techniciens" | "Sites clients" | "Tickets" | "Crédits & abonnements" | "Installation IA";
+type Section = "Vue générale" | "Routeurs" | "Techniciens" | "Sites clients" | "Tickets" | "Crédits & abonnements" | "Installation IA" | "Paramètres";
 
-const nav: { label: Section; icon: typeof LayoutDashboard }[] = [
-  { label: "Vue générale", icon: LayoutDashboard },
-  { label: "Routeurs", icon: Router },
-  { label: "Techniciens", icon: Users },
-  { label: "Sites clients", icon: Building2 },
-  { label: "Tickets", icon: Ticket },
-  { label: "Crédits & abonnements", icon: CircleDollarSign },
-  { label: "Installation IA", icon: Bot },
+const navGroups: { title: string; items: { label: Section; icon: typeof LayoutDashboard; tag?: string }[] }[] = [
+  { title: "PILOTAGE", items: [{ label: "Vue générale", icon: LayoutDashboard }] },
+  { title: "INFRASTRUCTURE", items: [
+    { label: "Routeurs", icon: Router },
+    { label: "Sites clients", icon: Building2 },
+    { label: "Techniciens", icon: Users },
+  ] },
+  { title: "SERVICES WI-FI", items: [
+    { label: "Tickets", icon: Ticket },
+    { label: "Installation IA", icon: Bot, tag: "IA" },
+  ] },
+  { title: "FINANCES", items: [{ label: "Crédits & abonnements", icon: CircleDollarSign }] },
 ];
 
 const statDefinitions = [
@@ -30,6 +34,7 @@ const statDefinitions = [
 function App() {
   const [active, setActive] = useState<Section>("Vue générale");
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [search, setSearch] = useState("");
   const [metrics, setMetrics] = useState(["—", "—", "—", "—"]);
 
@@ -60,24 +65,26 @@ function App() {
   return (
     <div className="app-shell">
       {sidebarOpen && <button className="mobile-scrim" aria-label="Fermer le menu" onClick={() => setSidebarOpen(false)} />}
-      <aside className={`sidebar ${sidebarOpen ? "sidebar-open" : ""}`}>
+      <aside className={`sidebar ${sidebarOpen ? "sidebar-open" : ""} ${sidebarCollapsed ? "sidebar-collapsed" : ""}`}>
         <div className="brand">
           <div className="brand-mark"><span>S</span><i>i</i><span>B</span></div>
           <div><strong>SIB <em>WiFi</em></strong><small>MANAGER</small></div>
-          <button className="close-menu" onClick={() => setSidebarOpen(false)} aria-label="Fermer"><X size={18}/></button>
+          <button className="close-menu" onClick={() => setSidebarOpen(false)} aria-label="Fermer"><X size={18}/></button><button className="collapse-menu" onClick={() => setSidebarCollapsed(v => !v)} aria-label={sidebarCollapsed ? "Développer le menu" : "Réduire le menu"} title={sidebarCollapsed ? "Développer le menu" : "Réduire le menu"}><Menu size={16}/></button>
         </div>
         <div className="workspace"><span className="workspace-dot"/><div><b>Soritech Innov Business</b><small>Espace administration</small></div><ChevronDown size={15}/></div>
-        <p className="nav-caption">ESPACE DE TRAVAIL</p>
-        <nav>
-          {nav.map(({ label, icon: Icon }) => (
-            <button key={label} className={active === label ? "nav-item active" : "nav-item"} onClick={() => { setActive(label); setSidebarOpen(false); }}>
-              <Icon size={18}/><span>{label}</span>{label === "Installation IA" && <span className="new-tag">IA</span>}
-            </button>
-          ))}
+        <nav className="sidebar-navigation" aria-label="Navigation principale">
+          {navGroups.map(group => <div className="nav-group" key={group.title}>
+            <p className="nav-caption">{group.title}</p>
+            {group.items.map(({ label, icon: Icon, tag }) => (
+              <button key={label} title={sidebarCollapsed ? label : undefined} aria-current={active === label ? "page" : undefined} className={active === label ? "nav-item active" : "nav-item"} onClick={() => { setActive(label); setSidebarOpen(false); }}>
+                <Icon size={18}/><span className="nav-label">{label}</span>{tag && <span className="new-tag">{tag}</span>}
+              </button>
+            ))}
+          </div>)}
         </nav>
         <div className="sidebar-bottom">
           <div className="support-card"><div className="support-icon"><ShieldCheck size={18}/></div><b>Réseau sous contrôle</b><p>Connectez vos routeurs pour commencer la supervision.</p></div>
-          <button className="nav-item"><Settings2 size={18}/><span>Paramètres</span></button>
+          <button title={sidebarCollapsed ? "Paramètres" : undefined} className={active === "Paramètres" ? "nav-item active" : "nav-item"} onClick={() => { setActive("Paramètres"); setSidebarOpen(false); }}><Settings2 size={18}/><span className="nav-label">Paramètres</span></button>
           <div className="user-row"><div className="avatar">SC</div><div><b>Administrateur SIB</b><small>Super administration</small></div><ChevronDown size={15}/></div>
         </div>
       </aside>
