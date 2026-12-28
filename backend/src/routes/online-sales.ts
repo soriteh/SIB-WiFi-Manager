@@ -1,16 +1,18 @@
 import { Router } from "express";
 import { createClient } from "@supabase/supabase-js";
 import { z } from "zod";
+import { createMonerailsCollection } from "../services/monerails.js";
 
 const router = Router();
 const planQuery = z.object({ organizationId: z.string().uuid().optional(), clientId: z.string().uuid().optional() });
 const orderSchema = z.object({
   planId: z.string().uuid(),
   quantity: z.number().int().min(1).max(20),
-  buyerName: z.string().trim().max(120).optional(),
+  buyerName: z.string().trim().min(2).max(80),
   buyerPhone: z.string().trim().min(6).max(30),
   buyerEmail: z.string().trim().email().max(254).optional(),
   provider: z.enum(["orange_money", "mtn_momo", "chap_chap_pay", "monerails"]),
+  operator: z.enum(["MTN", "ORANGE"]).optional(),
 });
 
 function adminClient() {
@@ -61,16 +63,26 @@ router.post("/ticket-orders", async (req, res) => {
     res.status(400).json({ error: "VALID_IDEMPOTENCY_KEY_REQUIRED" });
     return;
   }
+  const input = parsed.data;
+  // Only Monerails has a provider adapter implemented from its published Guinea API.
+  // Other providers remain explicitly unavailable rather than creating unpaid orphan orders.
+  if (input.provider !== "monerails") {
+    res.status(503).json({ error: "PAYMENT_PROVIDER_NOT_CONFIGURED", provider: input.provider });
+    return;
+  }
+  if (!input.operator) {
+    res.status(400).json({ error: "MONERAILS_OPERATOR_REQUIRED", allowed: ["MTN", "ORANGE"] });
+    return;
+  }
   const admin = adminClient();
   if (!admin) {
     res.status(503).json({ error: "ONLINE_SALES_NOT_CONFIGURED" });
     return;
   }
-  const input = parsed.data;
   const { data, error } = await admin.rpc("create_online_ticket_order", {
     p_plan_id: input.planId,
     p_quantity: input.quantity,
-    p_buyer_name: input.buyerName ?? null,
+    p_buyer_name: input.buyerName,
     p_buyer_phone: input.buyerPhone,
     p_buyer_email: input.buyerEmail ?? null,
     p_provider: input.provider,
@@ -80,12 +92,56 @@ router.post("/ticket-orders", async (req, res) => {
     res.status(400).json({ error: "TICKET_ORDER_CREATION_FAILED", message: error?.message });
     return;
   }
-  // No checkout URL is fabricated. A provider adapter must create it using official merchant APIs.
-  res.status(202).json({
-    ...data,
-    payment: { provider: input.provider, status: "pending", checkoutReady: false },
-    nextStep: "PAYMENT_PROVIDER_ADAPTER_REQUIRED",
-  });
+
+  const { data: intent, error: intentError } = await admin.from("payment_intents")
+    .select("id,amount_gnf,provider_reference")
+    .eq("id", data.payment_intent_id).single();
+  const { data: order, error: orderError } = await admin.from("wifi_ticket_orders")
+    .select("buyer_name,buyer_phone")
+    .eq("id", data.order_id).single();
+  if (intentError || orderError || !intent || !order) {
+    res.status(503).json({ error: "PAYMENT_INTENT_LOOKUP_FAILED" });
+    return;
+  }
+
+  try {
+    const collection = await createMonerailsCollection({
+      amountGnf: Number(intent.amount_gnf),
+      phone: order.buyer_phone,
+      customerName: order.buyer_name ?? input.buyerName,
+      operator: input.operator,
+      paymentIntentId: intent.id,
+      idempotencyKey,
+    });
+    if (intent.provider_reference && intent.provider_reference !== collection.id) {
+      res.status(409).json({ error: "PAYMENT_REFERENCE_CONFLICT" });
+      return;
+    }
+    const { error: saveError } = await admin.from("payment_intents")
+      .update({ provider_reference: collection.id, updated_at: new Date().toISOString() })
+      .eq("id", intent.id);
+    if (saveError) {
+      res.status(503).json({ error: "PAYMENT_REFERENCE_SAVE_FAILED" });
+      return;
+    }
+    res.status(202).json({
+      orderId: data.order_id,
+      paymentIntentId: intent.id,
+      amountGnf: Number(intent.amount_gnf),
+      payment: {
+        provider: "monerails",
+        operator: input.operator,
+        collectionId: collection.id,
+        status: collection.status,
+        currency: collection.currency,
+        nextAction: collection.next_action ?? null,
+        checkoutReady: true,
+      },
+      nextStep: "CUSTOMER_MUST_COMPLETE_MOBILE_MONEY_APPROVAL",
+    });
+  } catch {
+    res.status(502).json({ error: "MONERAILS_COLLECTION_CREATION_FAILED" });
+  }
 });
 
 export default router;
