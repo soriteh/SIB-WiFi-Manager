@@ -8,12 +8,15 @@ import ticketRouter from "./routes/tickets.js";
 import internalJobsRouter from "./routes/internal-jobs.js";
 import onlineSalesRouter from "./routes/online-sales.js";
 import ticketDeliveryRouter from "./routes/ticket-delivery.js";
+import monerailsWebhookRouter from "./routes/monerails-webhooks.js";
 
 const app = express();
 const port = Number(process.env.PORT ?? 4000);
 
 app.use(helmet());
 app.use(cors({ origin: process.env.CORS_ORIGIN?.split(",") ?? false }));
+// Mount signed raw-body webhooks before express.json; signature checks require exact bytes.
+app.use("/webhooks", monerailsWebhookRouter);
 app.use(express.json({ limit: "1mb" }));
 
 app.get("/health", (_req, res) => {
