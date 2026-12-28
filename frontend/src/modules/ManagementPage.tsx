@@ -35,6 +35,8 @@ export default function ManagementPage({ section }: { section: string }) {
   const [routerName, setRouterName] = useState("");
   const [routerModel, setRouterModel] = useState("");
   const [payerWalletId, setPayerWalletId] = useState("");
+  const [monthlyCredits, setMonthlyCredits] = useState(1000);
+  const [gnfPerCredit, setGnfPerCredit] = useState<number | null>(null);
 
   const role = memberships.find(m => m.organization_id === organizationId)?.role ?? "";
   const canManage = role === "technician" || role === "super_admin";
@@ -74,20 +76,24 @@ export default function ManagementPage({ section }: { section: string }) {
     }
     if (activeOrg !== organizationId) setOrganizationId(activeOrg);
 
-    const [clientResult, siteResult, routerResult, walletResult, teamResult] = await Promise.all([
+    const [clientResult, siteResult, routerResult, walletResult, teamResult, organizationResult, rateResult] = await Promise.all([
       db.from("clients").select("id,name,phone,email,address,status").eq("organization_id", activeOrg).order("created_at", { ascending: false }),
       db.from("sites").select("id,client_id,name,address,status").eq("organization_id", activeOrg).order("created_at", { ascending: false }),
       db.from("routers").select("id,client_id,site_id,display_name,model,subscription_status,tunnel_status,hotspot_status").eq("organization_id", activeOrg).order("created_at", { ascending: false }),
       db.from("credit_wallets").select("id,owner_user_id,owner_client_id,balance_credits").eq("organization_id", activeOrg),
       db.from("organization_members").select("organization_id,user_id,role,is_active").eq("organization_id", activeOrg).eq("is_active", true),
+      db.from("organizations").select("router_monthly_credits").eq("id", activeOrg).maybeSingle(),
+      db.from("exchange_rates").select("gnf_per_credit").eq("organization_id", activeOrg).lte("effective_from", new Date().toISOString()).order("effective_from", { ascending: false }).limit(1).maybeSingle(),
     ]);
-    const queryError = clientResult.error ?? siteResult.error ?? routerResult.error ?? walletResult.error ?? teamResult.error;
+    const queryError = clientResult.error ?? siteResult.error ?? routerResult.error ?? walletResult.error ?? teamResult.error ?? organizationResult.error;
     if (queryError) setError(queryError.message);
     setClients((clientResult.data ?? []) as Client[]);
     setSites((siteResult.data ?? []) as Site[]);
     setRouters((routerResult.data ?? []) as RouterRow[]);
     setWallets((walletResult.data ?? []) as Wallet[]);
     setTeamMembers((teamResult.data ?? []) as TeamMember[]);
+    setMonthlyCredits(Number(organizationResult.data?.router_monthly_credits ?? 1000));
+    setGnfPerCredit(rateResult.data?.gnf_per_credit == null ? null : Number(rateResult.data.gnf_per_credit));
     setLoading(false);
   }, [db, organizationId]);
 
@@ -207,7 +213,7 @@ export default function ManagementPage({ section }: { section: string }) {
     return <section className="management-page">
       <div className="page-heading"><div><div className="eyebrow">INFRASTRUCTURE MIKROTIK</div><h1>Routeurs</h1><p>Enregistrement, abonnement mensuel et état du tunnel VPN.</p></div><button className="secondary-button" onClick={() => void load()}><RefreshCw size={15}/> Actualiser</button></div>
       {error && <div className="management-alert error">{error}</div>}{success && <div className="management-alert success">{success}</div>}
-      {canManage && <form className="data-panel data-form router-form" onSubmit={addRouter}><div className="data-panel-head"><h2><RouterIcon size={16}/> Enregistrer un routeur</h2><span className="status-chip charge-chip">1er mois débité à l'ajout</span></div><div className="form-fields-grid"><div><label>Client *</label><select required value={routerClientId} onChange={e=>{setRouterClientId(e.target.value);setRouterSiteId("");}}><option value="">Sélectionner</option>{clients.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></div><div><label>Site *</label><select required value={routerSiteId} onChange={e=>setRouterSiteId(e.target.value)}><option value="">Sélectionner</option>{selectedRouterSites.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></div><div><label>Nom du routeur *</label><input required value={routerName} onChange={e=>setRouterName(e.target.value)} placeholder="Ex. MikroTik principal"/></div><div><label>Modèle</label><input value={routerModel} onChange={e=>setRouterModel(e.target.value)} placeholder="Ex. hAP ax3 / RB5009"/></div><div className="form-wide"><label>Portefeuille à débiter *</label><select required value={payerWalletId} onChange={e=>setPayerWalletId(e.target.value)}><option value="">Choisir le payeur</option>{wallets.map(w=><option key={w.id} value={w.id}>{walletLabel(w)} · {w.balance_credits.toLocaleString("fr-FR")} crédits</option>)}</select></div></div><div className="billing-note"><CircleDollarSign size={16}/><span>Le système débite automatiquement un mois au tarif configuré dans l'organisation. Le tunnel VPN reste indépendant et sera activé ensuite par script WinBox.</span></div><button className="form-submit" disabled={busy || !clients.length || !sites.length || !wallets.length}><Plus size={15}/> Enregistrer et facturer le premier mois</button></form>}
+      {canManage && <form className="data-panel data-form router-form" onSubmit={addRouter}><div className="data-panel-head"><h2><RouterIcon size={16}/> Enregistrer un routeur</h2><span className="status-chip charge-chip">1er mois débité à l'ajout</span></div><div className="form-fields-grid"><div><label>Client *</label><select required value={routerClientId} onChange={e=>{setRouterClientId(e.target.value);setRouterSiteId("");}}><option value="">Sélectionner</option>{clients.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></div><div><label>Site *</label><select required value={routerSiteId} onChange={e=>setRouterSiteId(e.target.value)}><option value="">Sélectionner</option>{selectedRouterSites.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></div><div><label>Nom du routeur *</label><input required value={routerName} onChange={e=>setRouterName(e.target.value)} placeholder="Ex. MikroTik principal"/></div><div><label>Modèle</label><input value={routerModel} onChange={e=>setRouterModel(e.target.value)} placeholder="Ex. hAP ax3 / RB5009"/></div><div className="form-wide"><label>Portefeuille à débiter *</label><select required value={payerWalletId} onChange={e=>setPayerWalletId(e.target.value)}><option value="">Choisir le payeur</option>{wallets.map(w=><option key={w.id} value={w.id}>{walletLabel(w)} · {w.balance_credits.toLocaleString("fr-FR")} crédits</option>)}</select></div></div><div className="billing-note"><CircleDollarSign size={16}/><span>Tarif mensuel : {monthlyCredits.toLocaleString("fr-FR")} crédits{gnfPerCredit !== null ? `, soit ${(monthlyCredits * gnfPerCredit).toLocaleString("fr-FR")} GNF` : " · taux GNF/crédit à configurer"}. Le débit est effectué à l'ajout. Le tunnel VPN reste indépendant et sera activé ensuite par script WinBox.</span></div><button className="form-submit" disabled={busy || !clients.length || !sites.length || !wallets.length}><Plus size={15}/> Enregistrer et facturer le premier mois</button></form>}
       <div className="data-panel"><div className="data-panel-head"><h2>Parc de routeurs</h2><span>{routers.length} routeur(s)</span></div>{routers.length ? routers.map(r=><div className="data-row router-data-row" key={r.id}><div className="data-avatar"><RouterIcon size={16}/></div><div><b>{r.display_name}</b><small>{clientLabel(r.client_id)} · {siteLabel(r.site_id)} · {r.model || "Modèle non précisé"}</small><div className="router-state"><span>Abonnement : {r.subscription_status}</span><span>Tunnel : {r.tunnel_status}</span><span>Hotspot : {r.hotspot_status}</span></div></div></div>) : <div className="empty-state">Aucun routeur enregistré.</div>}</div>
     </section>;
   }
