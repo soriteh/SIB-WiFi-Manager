@@ -86,7 +86,7 @@ export async function fulfilVerifiedOnlinePayment(payment: VerifiedOnlinePayment
       .select("channel,status,expires_at").eq("order_id", data.order_id).maybeSingle();
     const stillValid = existingToken && new Date(existingToken.expires_at).getTime() > Date.now();
     const notificationStillUsable = existingNotification
-      && ["pending", "submitted", "delivered"].includes(existingNotification.status)
+      && ["pending", "submitted", "delivered", "sent"].includes(existingNotification.status)
       && new Date(existingNotification.expires_at).getTime() > Date.now();
     if (stillValid && notificationStillUsable) {
       return { ...data, deliveryQueued: true, notificationChannel: existingNotification.channel,
