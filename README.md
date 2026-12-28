@@ -64,3 +64,13 @@ La migration `0005_payment_intents_and_topups.sql` ajoute :
 Documentation : [docs/phase-3-payments.md](docs/phase-3-payments.md).
 
 Cette phase prépare l'intégration ; elle ne déclenche aucun paiement réel. Les connecteurs Orange Money, MTN MoMo, Chap Chap Pay et Monerails doivent être finalisés à partir de leurs spécifications officielles et des accès marchands.
+
+## Phase 4 — Renouvellements, invitations et tickets physiques
+
+- renouvellement des abonnements avec période de grâce et suspension en cas d'impayé ;
+- invitations sécurisées des techniciens, clients et revendeurs par un super administrateur ;
+- génération de lots de tickets physiques avec identifiants cryptographiquement aléatoires ;
+- mots de passe stockés sous forme de hash et secret chiffré, jamais en clair ;
+- appels administratifs limités au backend avec la clé Supabase secrète.
+
+Voir [docs/phase-4-renewals-invites-tickets.md](docs/phase-4-renewals-invites-tickets.md).
