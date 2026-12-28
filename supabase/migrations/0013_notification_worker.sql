@@ -35,8 +35,8 @@ begin
       and ((n.status='pending' and n.next_attempt_at <= now())
         or (n.status='processing' and n.lease_until < now()))
     order by n.next_attempt_at,n.created_at
-    for update skip locked
     limit p_limit
+    for update skip locked
   ), claimed as (
     update public.ticket_delivery_notifications n
     set status='processing', attempts=n.attempts+1,
