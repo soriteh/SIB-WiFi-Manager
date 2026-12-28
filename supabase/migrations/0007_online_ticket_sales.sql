@@ -65,7 +65,9 @@ create unique index if not exists payment_intents_ticket_order_uq
 
 create index if not exists wifi_ticket_plans_public_idx
   on public.wifi_ticket_plans(organization_id,client_id,is_active,display_order);
-create unique index if not exists wifi_ticket_orders_idempotency_uq\n  on public.wifi_ticket_orders(organization_id,idempotency_key);\ncreate index if not exists wifi_ticket_orders_status_created_idx
+create unique index if not exists wifi_ticket_orders_idempotency_uq
+  on public.wifi_ticket_orders(organization_id,idempotency_key);
+create index if not exists wifi_ticket_orders_status_created_idx
   on public.wifi_ticket_orders(status,created_at);
 
 alter table public.wifi_ticket_plans enable row level security;
