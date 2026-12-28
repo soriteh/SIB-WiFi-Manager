@@ -59,6 +59,9 @@ export async function createChapChapCheckout(input: {
     }),
   });
 }
+export async function getChapChapOperation(operationId: string) {
+  return request<ChapOperation>(`/ecommerce/${encodeURIComponent(operationId)}`);
+}
 export function verifyChapChapSignature(rawBody: Buffer, signature: string, secret: string) {
   if (!signature || !secret || !/^[a-f0-9]{64}$/i.test(signature)) return false;
   const expected = createHmac("sha256", secret).update(rawBody).digest();
