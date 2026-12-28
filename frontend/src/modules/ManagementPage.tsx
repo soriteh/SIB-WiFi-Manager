@@ -1,0 +1,217 @@
+import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
+import { Building2, CircleDollarSign, LoaderCircle, MapPin, Plus, RefreshCw, Router as RouterIcon, Users, Wifi } from "lucide-react";
+import { supabase } from "../lib/supabase";
+
+type Membership = { organization_id: string; role: string; is_active: boolean };
+type Client = { id: string; name: string; phone: string | null; email: string | null; address: string | null; status: string };
+type Site = { id: string; client_id: string; name: string; address: string | null; status: string };
+type RouterRow = { id: string; client_id: string; site_id: string; display_name: string; model: string | null; subscription_status: string; tunnel_status: string; hotspot_status: string };
+type Wallet = { id: string; owner_user_id: string | null; owner_client_id: string | null; balance_credits: number };
+
+export default function ManagementPage({ section }: { section: string }) {
+  const db = supabase;
+  const [userId, setUserId] = useState("");
+  const [memberships, setMemberships] = useState<Membership[]>([]);
+  const [organizationId, setOrganizationId] = useState("");
+  const [clients, setClients] = useState<Client[]>([]);
+  const [sites, setSites] = useState<Site[]>([]);
+  const [routers, setRouters] = useState<RouterRow[]>([]);
+  const [wallets, setWallets] = useState<Wallet[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [success, setSuccess] = useState("");
+  const [clientName, setClientName] = useState("");
+  const [clientPhone, setClientPhone] = useState("");
+  const [clientEmail, setClientEmail] = useState("");
+  const [clientAddress, setClientAddress] = useState("");
+  const [siteClientId, setSiteClientId] = useState("");
+  const [siteName, setSiteName] = useState("");
+  const [siteAddress, setSiteAddress] = useState("");
+  const [routerClientId, setRouterClientId] = useState("");
+  const [routerSiteId, setRouterSiteId] = useState("");
+  const [routerName, setRouterName] = useState("");
+  const [routerModel, setRouterModel] = useState("");
+  const [payerWalletId, setPayerWalletId] = useState("");
+
+  const role = memberships.find(m => m.organization_id === organizationId)?.role ?? "";
+  const canManage = role === "technician" || role === "super_admin";
+  const selectedRouterSites = useMemo(() => sites.filter(s => s.client_id === routerClientId), [sites, routerClientId]);
+
+  const load = useCallback(async () => {
+    if (!db) return;
+    setLoading(true);
+    setError("");
+    const { data: authData, error: authError } = await db.auth.getUser();
+    if (authError || !authData.user) {
+      setError("Session utilisateur introuvable. Reconnectez-vous.");
+      setLoading(false);
+      return;
+    }
+    setUserId(authData.user.id);
+    const { data: memberRows, error: memberError } = await db
+      .from("organization_members")
+      .select("organization_id, role, is_active")
+      .eq("user_id", authData.user.id)
+      .eq("is_active", true);
+    if (memberError) {
+      setError(memberError.message);
+      setLoading(false);
+      return;
+    }
+    const list = (memberRows ?? []) as Membership[];
+    setMemberships(list);
+    const activeOrg = organizationId && list.some(m => m.organization_id === organizationId)
+      ? organizationId
+      : list[0]?.organization_id ?? "";
+    if (!activeOrg) {
+      setClients([]); setSites([]); setRouters([]); setWallets([]);
+      setError("Aucune organisation ne vous est encore attribuée. Un administrateur SIB doit activer votre compte.");
+      setLoading(false);
+      return;
+    }
+    if (activeOrg !== organizationId) setOrganizationId(activeOrg);
+
+    const [clientResult, siteResult, routerResult, walletResult] = await Promise.all([
+      db.from("clients").select("id,name,phone,email,address,status").eq("organization_id", activeOrg).order("created_at", { ascending: false }),
+      db.from("sites").select("id,client_id,name,address,status").eq("organization_id", activeOrg).order("created_at", { ascending: false }),
+      db.from("routers").select("id,client_id,site_id,display_name,model,subscription_status,tunnel_status,hotspot_status").eq("organization_id", activeOrg).order("created_at", { ascending: false }),
+      db.from("credit_wallets").select("id,owner_user_id,owner_client_id,balance_credits").eq("organization_id", activeOrg),
+    ]);
+    const queryError = clientResult.error ?? siteResult.error ?? routerResult.error ?? walletResult.error;
+    if (queryError) setError(queryError.message);
+    setClients((clientResult.data ?? []) as Client[]);
+    setSites((siteResult.data ?? []) as Site[]);
+    setRouters((routerResult.data ?? []) as RouterRow[]);
+    setWallets((walletResult.data ?? []) as Wallet[]);
+    setLoading(false);
+  }, [db, organizationId]);
+
+  useEffect(() => { void load(); }, [load]);
+
+  async function addClient(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!db || !organizationId || !canManage) return;
+    setBusy(true); setError(""); setSuccess("");
+    const { error: insertError } = await db.from("clients").insert({
+      organization_id: organizationId,
+      assigned_technician_id: userId,
+      name: clientName.trim(),
+      phone: clientPhone.trim() || null,
+      email: clientEmail.trim() || null,
+      address: clientAddress.trim() || null,
+    });
+    if (insertError) setError(insertError.message);
+    else {
+      setClientName(""); setClientPhone(""); setClientEmail(""); setClientAddress("");
+      setSuccess("Client créé.");
+      await load();
+    }
+    setBusy(false);
+  }
+
+  async function addSite(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!db || !organizationId || !canManage) return;
+    setBusy(true); setError(""); setSuccess("");
+    const { error: insertError } = await db.from("sites").insert({
+      organization_id: organizationId,
+      client_id: siteClientId,
+      name: siteName.trim(),
+      address: siteAddress.trim() || null,
+    });
+    if (insertError) setError(insertError.message);
+    else {
+      setSiteName(""); setSiteAddress("");
+      setSuccess("Site créé.");
+      await load();
+    }
+    setBusy(false);
+  }
+
+  async function addRouter(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!db || !organizationId || !canManage) return;
+    if (!payerWalletId) {
+      setError("Aucun portefeuille payeur disponible. Créez ou créditez d'abord un portefeuille.");
+      return;
+    }
+    setBusy(true); setError(""); setSuccess("");
+    const { data, error: rpcError } = await db.rpc("register_router_with_first_month", {
+      p_organization_id: organizationId,
+      p_client_id: routerClientId,
+      p_site_id: routerSiteId,
+      p_payer_wallet_id: payerWalletId,
+      p_display_name: routerName.trim(),
+      p_model: routerModel.trim() || null,
+      p_idempotency_key: crypto.randomUUID(),
+    });
+    if (rpcError) setError(rpcError.message.includes("INSUFFICIENT_CREDITS")
+      ? "Solde de crédits insuffisant pour payer le premier mois."
+      : rpcError.message);
+    else {
+      setRouterName(""); setRouterModel("");
+      setSuccess(`Routeur enregistré et premier mois facturé. Référence : ${data}`);
+      await load();
+    }
+    setBusy(false);
+  }
+
+  const clientLabel = (id: string) => clients.find(c => c.id === id)?.name ?? "Client";
+  const siteLabel = (id: string) => sites.find(s => s.id === id)?.name ?? "Site";
+  const walletLabel = (wallet: Wallet) => wallet.owner_user_id === userId
+    ? "Mon portefeuille technicien"
+    : `Portefeuille client — ${clientLabel(wallet.owner_client_id ?? "")}`;
+
+  if (loading) return <div className="management-loading"><LoaderCircle className="spin" size={20}/> Chargement des données sécurisées…</div>;
+
+  if (section === "Techniciens") {
+    return <section className="management-page">
+      <div className="page-heading"><div><div className="eyebrow">ÉQUIPE & ACCÈS</div><h1>Techniciens</h1><p>Comptes rattachés à votre organisation.</p></div><button className="secondary-button" onClick={() => void load()}><RefreshCw size={15}/> Actualiser</button></div>
+      {error && <div className="management-alert error">{error}</div>}
+      <div className="management-grid"><article className="management-card"><div className="management-card-icon"><Users size={18}/></div><b>{memberships.filter(m => m.role === "technician").length}</b><small>Techniciens visibles dans vos appartenances</small></article><article className="management-card"><div className="management-card-icon"><ShieldCheckIcon/></div><b>{memberships.filter(m => m.role === "super_admin").length}</b><small>Administrateurs de l'organisation</small></article></div>
+      <div className="data-panel"><div className="data-panel-head"><h2>Membres de mon espace</h2><span>{memberships.length} appartenance(s)</span></div>{memberships.map((m,i)=><div className="data-row" key={m.organization_id}><div className="data-avatar">{m.role.slice(0,2).toUpperCase()}</div><div><b>{m.role === "super_admin" ? "Super administrateur" : m.role === "technician" ? "Technicien" : m.role === "client" ? "Client" : "Revendeur"}</b><small>Organisation {m.organization_id.slice(0,8)}… · {m.is_active ? "Actif" : "Inactif"}</small></div><span className="status-chip">{m.role}</span></div>)}</div>
+      <p className="management-hint">La création et l'invitation de nouveaux comptes seront activées dans le module d'administration des utilisateurs, avec invitation Auth côté serveur.</p>
+    </section>;
+  }
+
+  if (section === "Sites clients") {
+    return <section className="management-page">
+      <div className="page-heading"><div><div className="eyebrow">PORTEFEUILLE CLIENTS</div><h1>Clients & sites</h1><p>Organisez les clients et leurs emplacements Hotspot.</p></div><button className="secondary-button" onClick={() => void load()}><RefreshCw size={15}/> Actualiser</button></div>
+      {error && <div className="management-alert error">{error}</div>}{success && <div className="management-alert success">{success}</div>}
+      {canManage && <div className="management-grid form-grid">
+        <form className="data-panel data-form" onSubmit={addClient}><div className="data-panel-head"><h2><Building2 size={16}/> Nouveau client</h2></div><label>Nom du client *</label><input required value={clientName} onChange={e=>setClientName(e.target.value)} placeholder="Nom ou entreprise"/><label>Téléphone</label><input value={clientPhone} onChange={e=>setClientPhone(e.target.value)} placeholder="+224..."/><label>E-mail</label><input type="email" value={clientEmail} onChange={e=>setClientEmail(e.target.value)} placeholder="contact@client.com"/><label>Adresse</label><input value={clientAddress} onChange={e=>setClientAddress(e.target.value)} placeholder="Ville, quartier"/><button className="form-submit" disabled={busy}><Plus size={15}/> Créer le client</button></form>
+        <form className="data-panel data-form" onSubmit={addSite}><div className="data-panel-head"><h2><MapPin size={16}/> Nouveau site</h2></div><label>Client propriétaire *</label><select required value={siteClientId} onChange={e=>setSiteClientId(e.target.value)}><option value="">Sélectionner un client</option>{clients.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select><label>Nom du site *</label><input required value={siteName} onChange={e=>setSiteName(e.target.value)} placeholder="Ex. Boutique Taouyah"/><label>Adresse du site</label><input value={siteAddress} onChange={e=>setSiteAddress(e.target.value)} placeholder="Adresse / quartier"/><button className="form-submit" disabled={busy || !clients.length}><Plus size={15}/> Créer le site</button></form>
+      </div>}
+      <div className="data-panel"><div className="data-panel-head"><h2>Clients enregistrés</h2><span>{clients.length} client(s)</span></div>{clients.length ? clients.map(c=><div className="data-row" key={c.id}><div className="data-avatar"><Building2 size={16}/></div><div><b>{c.name}</b><small>{c.phone || c.email || c.address || "Coordonnées non renseignées"}</small></div><span className="status-chip">{c.status}</span></div>) : <div className="empty-state">Aucun client accessible pour le moment.</div>}</div>
+      <div className="data-panel"><div className="data-panel-head"><h2>Sites enregistrés</h2><span>{sites.length} site(s)</span></div>{sites.length ? sites.map(s=><div className="data-row" key={s.id}><div className="data-avatar"><MapPin size={16}/></div><div><b>{s.name}</b><small>{clientLabel(s.client_id)} · {s.address || "Adresse non renseignée"}</small></div><span className="status-chip">{s.status}</span></div>) : <div className="empty-state">Aucun site enregistré.</div>}</div>
+    </section>;
+  }
+
+  if (section === "Routeurs") {
+    return <section className="management-page">
+      <div className="page-heading"><div><div className="eyebrow">INFRASTRUCTURE MIKROTIK</div><h1>Routeurs</h1><p>Enregistrement, abonnement mensuel et état du tunnel VPN.</p></div><button className="secondary-button" onClick={() => void load()}><RefreshCw size={15}/> Actualiser</button></div>
+      {error && <div className="management-alert error">{error}</div>}{success && <div className="management-alert success">{success}</div>}
+      {canManage && <form className="data-panel data-form router-form" onSubmit={addRouter}><div className="data-panel-head"><h2><RouterIcon size={16}/> Enregistrer un routeur</h2><span className="status-chip charge-chip">1er mois débité à l'ajout</span></div><div className="form-fields-grid"><div><label>Client *</label><select required value={routerClientId} onChange={e=>{setRouterClientId(e.target.value);setRouterSiteId("");}}><option value="">Sélectionner</option>{clients.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></div><div><label>Site *</label><select required value={routerSiteId} onChange={e=>setRouterSiteId(e.target.value)}><option value="">Sélectionner</option>{selectedRouterSites.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></div><div><label>Nom du routeur *</label><input required value={routerName} onChange={e=>setRouterName(e.target.value)} placeholder="Ex. MikroTik principal"/></div><div><label>Modèle</label><input value={routerModel} onChange={e=>setRouterModel(e.target.value)} placeholder="Ex. hAP ax3 / RB5009"/></div><div className="form-wide"><label>Portefeuille à débiter *</label><select required value={payerWalletId} onChange={e=>setPayerWalletId(e.target.value)}><option value="">Choisir le payeur</option>{wallets.map(w=><option key={w.id} value={w.id}>{walletLabel(w)} · {w.balance_credits.toLocaleString("fr-FR")} crédits</option>)}</select></div></div><div className="billing-note"><CircleDollarSign size={16}/><span>Le système débite automatiquement un mois au tarif configuré dans l'organisation. Le tunnel VPN reste indépendant et sera activé ensuite par script WinBox.</span></div><button className="form-submit" disabled={busy || !clients.length || !sites.length || !wallets.length}><Plus size={15}/> Enregistrer et facturer le premier mois</button></form>}
+      <div className="data-panel"><div className="data-panel-head"><h2>Parc de routeurs</h2><span>{routers.length} routeur(s)</span></div>{routers.length ? routers.map(r=><div className="data-row router-data-row" key={r.id}><div className="data-avatar"><RouterIcon size={16}/></div><div><b>{r.display_name}</b><small>{clientLabel(r.client_id)} · {siteLabel(r.site_id)} · {r.model || "Modèle non précisé"}</small><div className="router-state"><span>Abonnement : {r.subscription_status}</span><span>Tunnel : {r.tunnel_status}</span><span>Hotspot : {r.hotspot_status}</span></div></div></div>) : <div className="empty-state">Aucun routeur enregistré.</div>}</div>
+    </section>;
+  }
+
+  if (section === "Crédits & abonnements") {
+    return <section className="management-page"><div className="page-heading"><div><div className="eyebrow">FACTURATION</div><h1>Crédits & abonnements</h1><p>Portefeuilles et périodes d'abonnement des routeurs.</p></div><button className="secondary-button" onClick={() => void load()}><RefreshCw size={15}/> Actualiser</button></div>{error && <div className="management-alert error">{error}</div>}<div className="data-panel"><div className="data-panel-head"><h2>Portefeuilles accessibles</h2><span>{wallets.length} portefeuille(s)</span></div>{wallets.map(w=><div className="data-row" key={w.id}><div className="data-avatar"><CircleDollarSign size={16}/></div><div><b>{walletLabel(w)}</b><small>Solde disponible</small></div><strong className="wallet-balance">{w.balance_credits.toLocaleString("fr-FR")} crédits</strong></div>)}</div><div className="management-hint">Le taux GNF/crédit et le tarif mensuel sont conservés dans chaque transaction. Le rechargement de portefeuille et les renouvellements automatiques seront ajoutés dans le prochain lot.</div></section>;
+  }
+
+  if (section === "Installation IA") {
+    return <section className="management-page"><div className="page-heading"><div><div className="eyebrow">ASSISTANT DE CONFIGURATION</div><h1>Installation IA</h1><p>Préparation guidée de l'installation Hotspot MikroTik.</p></div></div><div className="ai-choice-grid"><article className="ai-choice"><span className="ai-label">SIMPLE</span><h2>Installation simple</h2><p>Configuration Hotspot, profils, portail captif et prise en charge des tickets physiques.</p><b>Installation payante</b></article><article className="ai-choice premium"><span className="ai-label">PREMIUM</span><h2>Installation complète</h2><p>Installation simple, portail personnalisé, boutique Wi-Fi et vente de tickets en ligne avec paiement.</p><b>Installation payante · Paiements en ligne</b></article></div><div className="management-hint">Le questionnaire IA, le devis en GNF et le moteur d'exécution RouterOS seront branchés après la validation du socle clients, sites, routeurs et facturation.</div></section>;
+  }
+
+  if (section === "Tickets") {
+    return <section className="management-page"><div className="page-heading"><div><div className="eyebrow">VENTES HOTSPOT</div><h1>Tickets Wi-Fi</h1><p>Gestion unifiée des tickets physiques et des tickets achetés en ligne.</p></div></div><div className="management-hint">Le module tickets sera activé après le socle routeurs et profils Hotspot. Les tickets physiques et numériques partageront un même moteur de validation.</div></section>;
+  }
+
+  return <section className="management-page"><h1>{section}</h1><p>Module en préparation.</p></section>;
+}
+
+function ShieldCheckIcon() {
+  return <Wifi size={17}/>;
+}
