@@ -1,5 +1,3 @@
-import { createHash } from "node:crypto";
-
 export class NotificationDeliveryError extends Error {
   constructor(public readonly code: string, public readonly retryable: boolean) {
     super(code);
@@ -137,8 +135,4 @@ export async function sendTicketDeliveryNotification(input: {
   const body = await response.json().catch(() => ({})) as { sid?: string };
   if (!body.sid) throw new NotificationDeliveryError("TWILIO_MESSAGE_ID_MISSING", true);
   return body.sid;
-}
-
-export function notificationPayloadDigest(notificationId: string, claimUrl: string): string {
-  return createHash("sha256").update(notificationId).update(":").update(claimUrl).digest("hex");
 }
