@@ -109,7 +109,7 @@ function App() {
         <div className="sidebar-bottom">
           <div className="support-card"><div className="support-icon"><ShieldCheck size={18}/></div><b>Réseau sous contrôle</b><p>Connectez vos routeurs pour commencer la supervision.</p></div>
           <button title={sidebarCollapsed ? "Paramètres" : undefined} className={active === "Paramètres" ? "nav-item active" : "nav-item"} onClick={() => { setActive("Paramètres"); setSidebarOpen(false); }}><Settings2 size={18}/><span className="nav-label">Paramètres</span></button>
-          <div className="user-row"><div className="avatar">{accountName.split(/[\\s._-]+/).filter(Boolean).slice(0,2).map(part => part[0]?.toUpperCase()).join("") || "SIB"}</div><div className="user-details"><b>{accountName}</b><small>{accountEmail || "Compte SIB"}</small></div><button className="signout-button" onClick={() => void handleSignOut()} disabled={signingOut} title="Se déconnecter" aria-label="Se déconnecter"><LogOut size={15}/></button></div>
+          <div className="user-row"><div className="avatar">{accountName.split(/[\s._-]+/).filter(Boolean).slice(0,2).map(part => part[0]?.toUpperCase()).join("") || "SIB"}</div><div className="user-details"><b>{accountName}</b><small>{accountEmail || "Compte SIB"}</small></div><button className="signout-button" onClick={() => void handleSignOut()} disabled={signingOut} title="Se déconnecter" aria-label="Se déconnecter"><LogOut size={15}/></button></div>
         </div>
       </aside>
 
