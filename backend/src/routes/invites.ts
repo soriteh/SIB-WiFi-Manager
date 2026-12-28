@@ -58,6 +58,15 @@ router.post("/invites", requireAuth, async (req, res) => {
   }
 
   const invitedUserId = inviteData.user.id;
+  const { error: profileError } = await admin.from("profiles").upsert({
+    id: invitedUserId, full_name: fullName, preferred_language: "fr",
+  });
+  if (profileError) {
+    await admin.auth.admin.deleteUser(invitedUserId);
+    res.status(500).json({ error: "PROFILE_CREATION_FAILED" });
+    return;
+  }
+
   const { error: memberError } = await admin.from("organization_members").insert({
     organization_id: organizationId, user_id: invitedUserId, role, is_active: true,
   });
