@@ -12,8 +12,13 @@ const orderSchema = z.object({
   buyerName: z.string().trim().min(2).max(80),
   buyerPhone: z.string().trim().min(6).max(30),
   buyerEmail: z.string().trim().email().max(254).optional(),
+  buyerWhatsAppOptIn: z.boolean().optional().default(false),
+  buyerSmsOptIn: z.boolean().optional().default(false),
   provider: z.enum(["orange_money", "mtn_momo", "chap_chap_pay", "monerails"]),
   operator: z.enum(["MTN", "ORANGE"]).optional(),
+}).refine(input => Boolean(input.buyerEmail || input.buyerWhatsAppOptIn || input.buyerSmsOptIn), {
+  message: "Un e-mail ou un consentement explicite WhatsApp/SMS est requis pour recevoir les tickets.",
+  path: ["buyerPhone"],
 });
 
 function adminClient() {
@@ -102,6 +107,16 @@ router.post("/ticket-orders", async (req, res) => {
   });
   if (error || !data) {
     res.status(400).json({ error: "TICKET_ORDER_CREATION_FAILED", message: error?.message });
+    return;
+  }
+  const { error: consentError } = await admin.from("wifi_ticket_orders")
+    .update({
+      buyer_whatsapp_opt_in: input.buyerWhatsAppOptIn,
+      buyer_sms_opt_in: input.buyerSmsOptIn,
+    })
+    .eq("id", data.order_id);
+  if (consentError) {
+    res.status(503).json({ error: "DELIVERY_CONSENT_SAVE_FAILED" });
     return;
   }
   const { data: intent, error: intentError } = await admin.from("payment_intents")
