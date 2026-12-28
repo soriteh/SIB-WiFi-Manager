@@ -34,35 +34,36 @@ function formatDataLimit(bytes: number | null): string {
 }
 
 export default function TicketClaimPage() {
-  const started = useRef(false);
+  const tokenRef = useRef<string | null>(null);
+  const requestRef = useRef<Promise<Response> | null>(null);
   const [status, setStatus] = useState<"loading" | "success" | "invalid" | "error" | "missing">("loading");
   const [result, setResult] = useState<ClaimResponse | null>(null);
-  const [copied, setCopied] = useState("");
-  const [copyError, setCopyError] = useState("");
+  const [copied, se  useEffect(() => {
+    if (tokenRef.current === null) {
+      const params = new URLSearchParams(window.location.hash.replace(/^#/, ""));
+      tokenRef.current = params.get("token") ?? "";
+      // Remove the one-time secret from browser history before making any network request.
+      window.history.replaceState(null, "", window.location.pathname + window.location.search);
+    }
 
-  useEffect(() => {
-    if (started.current) return;
-    started.current = true;
-
-    const params = new URLSearchParams(window.location.hash.replace(/^#/, ""));
-    const token = params.get("token") ?? "";
-    // Remove the one-time secret from browser history before making any network request.
-    window.history.replaceState(null, "", window.location.pathname + window.location.search);
-
+    const token = tokenRef.current;
     if (!/^[A-Za-z0-9_-]{40,60}$/.test(token)) {
       setStatus("missing");
       return;
     }
 
-    const controller = new AbortController();
-    void fetch(`${API_BASE}/api/v1/ticket-delivery/claim`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "Cache-Control": "no-store" },
-      body: JSON.stringify({ token }),
-      cache: "no-store",
-      credentials: "omit",
-      signal: controller.signal,
-    }).then(async response => {
+    // Reuse the in-flight request during React StrictMode's development effect replay.
+    if (!requestRef.current) {
+      requestRef.current = fetch(`${API_BASE}/api/v1/ticket-delivery/claim`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "Cache-Control": "no-store" },
+        body: JSON.stringify({ token }),
+        cache: "no-store",
+        credentials: "omit",
+      });
+    }
+
+    void requestRef.current.then(async response => {
       const body = await response.json().catch(() => ({}));
       if (!response.ok) {
         if (response.status === 400 || response.status === 410) {
@@ -77,9 +78,10 @@ export default function TicketClaimPage() {
       }
       setResult(body as ClaimResponse);
       setStatus("success");
-    }).catch(error => {
-      if (error instanceof Error && error.name === "AbortError") return;
-      setStatus("error");
+    }).catch(() => setStatus("error"));
+  }, []);
+
+setStatus("error");
     });
     return () => controller.abort();
   }, []);
