@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import ManagementPage from "./modules/ManagementPage";
+import HybridHub from "./modules/HybridHub";
 import { supabase } from "./lib/supabase";
 import {
   Activity, ArrowDownRight, ArrowUpRight, Bot, Building2, Cable,
@@ -8,7 +9,7 @@ import {
   Wifi, X
 } from "lucide-react";
 
-type Section = "Vue générale" | "Routeurs" | "Techniciens" | "Sites clients" | "Tickets" | "Crédits & abonnements" | "Installation IA" | "Paramètres" | "Console plateforme";
+type Section = "Vue générale" | "Routeurs" | "Techniciens" | "Sites clients" | "Tickets" | "Crédits & abonnements" | "Installation IA" | "Paramètres" | "Console plateforme" | "Hotspot & Mikhmon";
 
 type AccountRole = "platform_admin" | "organization_admin" | "technician" | "client" | "reseller" | "unknown";
 
@@ -20,6 +21,7 @@ const navGroups: { title: string; items: { label: Section; icon: typeof LayoutDa
     { label: "Techniciens", icon: Users },
   ] },
   { title: "SERVICES WI-FI", items: [
+    { label: "Hotspot & Mikhmon", icon: Wifi, tag: "HUB" },
     { label: "Tickets", icon: Ticket },
     { label: "Installation IA", icon: Bot, tag: "IA" },
   ] },
@@ -144,7 +146,7 @@ function App() {
         </header>
 
         <div className="content">
-          {accountRole === "platform_admin" ? <section className="management-page">
+          {active === "Hotspot & Mikhmon" && accountRole !== "platform_admin" ? <HybridHub /> : accountRole === "platform_admin" ? <section className="management-page">
             <div className="page-heading"><div><div className="eyebrow">SUPER ADMIN</div><h1>Console plateforme</h1><p>Espace réservé à l'administration globale de SIB WiFi Manager.</p></div></div>
             <div className="notice"><div className="notice-icon"><ShieldCheck size={18}/></div><div><b>Accès Super Admin détecté</b><p>Cette console est distincte des espaces clients. Les données et opérations d'une organisation ne sont pas exposées ici par les écrans clients.</p></div></div>
             <section className="stats-grid">
