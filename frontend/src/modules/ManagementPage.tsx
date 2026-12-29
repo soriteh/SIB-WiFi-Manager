@@ -47,7 +47,7 @@ export default function ManagementPage({ section }: { section: string }) {
   const [gnfPerCredit, setGnfPerCredit] = useState<number | null>(null);
 
   const role = memberships.find(m => m.organization_id === organizationId)?.role ?? "";
-  const canManage = role === "technician" || role === "super_admin";
+  const canManage = role === "technician" || role === "super_admin" || role === "organization_admin";
   const selectedRouterSites = useMemo(() => sites.filter(s => s.client_id === routerClientId), [sites, routerClientId]);
 
   const load = useCallback(async () => {
@@ -111,7 +111,7 @@ export default function ManagementPage({ section }: { section: string }) {
 
   async function inviteMember(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!db || !organizationId || role !== "super_admin" || inviting) return;
+    if (!db || !organizationId || !["super_admin", "organization_admin"].includes(role) || inviting) return;
     setInviting(true); setError(""); setSuccess("");
     try {
       const { data: sessionData, error: sessionError } = await db.auth.getSession();
@@ -131,7 +131,7 @@ export default function ManagementPage({ section }: { section: string }) {
       const payload = await response.json().catch(() => ({})) as { error?: string; message?: string };
       if (!response.ok) {
         const messages: Record<string, string> = {
-          SUPER_ADMIN_REQUIRED: "Seul un Super Admin peut inviter des utilisateurs.",
+          ORGANIZATION_ADMIN_REQUIRED: "Seul un administrateur de l'organisation peut inviter des utilisateurs.",
           INVITATION_SERVICE_NOT_CONFIGURED: "Le service d'invitation n'est pas configuré. Vérifiez SUPABASE_SECRET_KEY côté serveur.",
           CLIENT_ID_REQUIRED: "Sélectionnez le client à rattacher à ce compte.",
           CLIENT_NOT_FOUND_IN_ORGANIZATION: "Le client sélectionné n'appartient pas à cette organisation.",
@@ -230,19 +230,19 @@ export default function ManagementPage({ section }: { section: string }) {
       {error && <div className="management-alert error">{error}</div>}
       <div className="management-grid">
         <article className="management-card"><div className="management-card-icon"><Users size={18}/></div><b>{teamMembers.filter(m => m.role === "technician").length}</b><small>Techniciens actifs dans cet espace</small></article>
-        <article className="management-card"><div className="management-card-icon"><ShieldCheckIcon/></div><b>{teamMembers.filter(m => m.role === "super_admin").length}</b><small>Administrateurs de l'organisation</small></article>
+        <article className="management-card"><div className="management-card-icon"><ShieldCheckIcon/></div><b>{teamMembers.filter(m => m.role === "organization_admin").length}</b><small>Administrateurs de l'organisation</small></article>
       </div>
       <div className="data-panel">
         <div className="data-panel-head"><h2>Membres de mon espace</h2><span>{teamMembers.length} membre(s)</span></div>
         {teamMembers.map(m => <div className="data-row" key={m.user_id}>
           <div className="data-avatar">{m.role.slice(0,2).toUpperCase()}</div>
-          <div><b>{m.role === "super_admin" ? "Super administrateur" : m.role === "technician" ? "Technicien" : m.role === "client" ? "Client" : "Revendeur"}</b><small>Compte {m.user_id.slice(0,8)}… · {m.is_active ? "Actif" : "Inactif"}</small></div>
+          <div><b>{m.role === "super_admin" ? "Super administrateur plateforme" : m.role === "organization_admin" ? "Administrateur client" : m.role === "technician" ? "Technicien" : m.role === "client" ? "Client" : "Revendeur"}</b><small>Compte {m.user_id.slice(0,8)}… · {m.is_active ? "Actif" : "Inactif"}</small></div>
           <span className="status-chip">{m.role}</span>
         </div>)}
         {!teamMembers.length && <div className="empty-state">Aucun membre visible.</div>}
       </div>
       {success && <div className="management-alert success">{success}</div>}
-      {role === "super_admin" ? <form className="data-panel data-form" onSubmit={inviteMember}>
+      {["super_admin", "organization_admin"].includes(role) ? <form className="data-panel data-form" onSubmit={inviteMember}>
         <div className="data-panel-head"><h2><Plus size={16}/> Inviter un utilisateur</h2><span className="status-chip">Invitation sécurisée</span></div>
         <div className="form-fields-grid">
           <div><label>Nom complet *</label><input required minLength={2} maxLength={120} value={inviteName} onChange={e=>setInviteName(e.target.value)} placeholder="Nom et prénom"/></div>
