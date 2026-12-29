@@ -1,5 +1,4 @@
 import { Router } from "express";
-import { createClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import { requireAuth } from "../middleware/require-auth.js";
 
@@ -16,19 +15,17 @@ router.post("/workspaces/bootstrap", requireAuth, async (req, res) => {
     return;
   }
 
-  const secret = process.env.SUPABASE_SECRET_KEY;
-  const supabaseUrl = process.env.SUPABASE_URL;
-  if (!secret || !supabaseUrl) {
-    res.status(503).json({ error: "WORKSPACE_BOOTSTRAP_NOT_CONFIGURED" });
+  // requireAuth has already validated the caller's JWT and attached a Supabase
+  // client carrying that same JWT. The database RPC enforces auth.uid() =
+  // target_user_id, so a server-side service-role credential is unnecessary.
+  const userClient = req.supabaseUserClient;
+  if (!userClient || !req.authUser) {
+    res.status(503).json({ error: "AUTH_NOT_CONFIGURED" });
     return;
   }
 
-  const admin = createClient(supabaseUrl, secret, {
-    auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false },
-  });
-
-  const { data, error } = await admin.rpc("bootstrap_self_service_workspace", {
-    target_user_id: req.authUser!.id,
+  const { data, error } = await userClient.rpc("bootstrap_self_service_workspace", {
+    target_user_id: req.authUser.id,
     workspace_name: parsed.data.workspaceName,
     user_phone: parsed.data.phone || null,
   });
