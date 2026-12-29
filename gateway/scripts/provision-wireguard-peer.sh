@@ -48,8 +48,7 @@ ip -4 addr show dev "$WG_INTERFACE" >/dev/null 2>&1 || fail "WireGuard interface
 TMP_PRIVATE="$(mktemp "$KEY_DIR/.peer.XXXXXX")"
 TMP_PUBLIC="$(mktemp "$KEY_DIR/.peerpub.XXXXXX")"
 TMP_PEER="$(mktemp "$PEER_DIR/.peer.XXXXXX")"
-TMP_CONFIG="$(mktemp "$(dirname "$WG_CONFIG")/.wgconf.XXXXXX")"
-cleanup() { rm -f "$TMP_PRIVATE" "$TMP_PUBLIC" "$TMP_PEER" "$TMP_CONFIG"; }
+cleanup() { rm -f "$TMP_PRIVATE" "$TMP_PUBLIC" "$TMP_PEER"; }
 trap cleanup EXIT
 
 wg genkey > "$TMP_PRIVATE"
@@ -57,13 +56,14 @@ wg pubkey < "$TMP_PRIVATE" > "$TMP_PUBLIC"
 chmod 600 "$TMP_PRIVATE"
 chmod 644 "$TMP_PUBLIC"
 
-CLIENT_PRIVATE="$(cat "$TMP_PRIVATE")"
 CLIENT_PUBLIC="$(cat "$TMP_PUBLIC")"
 SERVER_PUBLIC="$(wg show "$WG_INTERFACE" public-key)"
 SERVER_ENDPOINT="${WG_SERVER_ENDPOINT:-}"
 
 [[ -n "$SERVER_ENDPOINT" ]] || fail "Set WG_SERVER_ENDPOINT (public DNS/IP:port) before provisioning"
-[[ "$SERVER_ENDPOINT" =~ ^[a-zA-Z0-9.-]+:[0-9]{1,5}$ ]] || fail "Invalid WG_SERVER_ENDPOINT"
+[[ "$SERVER_ENDPOINT" =~ ^[a-zA-Z0-9.-]+:([0-9]{1,5})$ ]] || fail "Invalid WG_SERVER_ENDPOINT"
+PORT="${BASH_REMATCH[1]}"
+(( PORT >= 1 && PORT <= 65535 )) || fail "Invalid WG_SERVER_ENDPOINT port"
 
 cat > "$TMP_PEER" <<EOF
 [Peer]
