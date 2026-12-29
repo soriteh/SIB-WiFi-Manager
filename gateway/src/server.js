@@ -62,7 +62,7 @@ app.get("/health", (_req, res) => {
 });
 
 app.post("/v1/routeros/read", async (req, res) => {
-  const supplied = (req.get("authorization") || "").replace(/^Bearer\\s+/i, "");
+  const supplied = (req.get("authorization") || "").replace(/^Bearer\s+/i, "");
   if (!supplied || !safeEqual(supplied, token)) {
     return res.status(401).json({ ok: false, error: "UNAUTHORIZED" });
   }
