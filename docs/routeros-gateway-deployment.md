@@ -75,6 +75,7 @@ La réponse ne contient que des données non secrètes : profils Hotspot, utilis
 ## Contrôles et limites
 
 - Jeton Bearer comparé en temps constant.
+- Limitation en mémoire à 120 requêtes/minute par client et 60 requêtes/minute par routeur ; compléter impérativement par des limites au reverse proxy en production.
 - Liste blanche d'UUIDs de routeurs.
 - URL HTTPS IPv4 privée uniquement.
 - Opération unique autorisée : `hotspot.overview`.
