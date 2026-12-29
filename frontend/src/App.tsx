@@ -8,7 +8,9 @@ import {
   Wifi, X
 } from "lucide-react";
 
-type Section = "Vue générale" | "Routeurs" | "Techniciens" | "Sites clients" | "Tickets" | "Crédits & abonnements" | "Installation IA" | "Paramètres";
+type Section = "Vue générale" | "Routeurs" | "Techniciens" | "Sites clients" | "Tickets" | "Crédits & abonnements" | "Installation IA" | "Paramètres" | "Console plateforme";
+
+type AccountRole = "platform_admin" | "organization_admin" | "technician" | "client" | "reseller" | "unknown";
 
 const navGroups: { title: string; items: { label: Section; icon: typeof LayoutDashboard; tag?: string }[] }[] = [
   { title: "PILOTAGE", items: [{ label: "Vue générale", icon: LayoutDashboard }] },
@@ -39,6 +41,8 @@ function App() {
   const [metrics, setMetrics] = useState(["—", "—", "—", "—"]);
   const [accountName, setAccountName] = useState("Compte connecté");
   const [accountEmail, setAccountEmail] = useState("");
+  const [accountRole, setAccountRole] = useState<AccountRole>("unknown");
+  const [workspaceLabel, setWorkspaceLabel] = useState("Espace client");
   const [signingOut, setSigningOut] = useState(false);
 
   useEffect(() => {
@@ -50,6 +54,26 @@ function App() {
       const metadataName = data.user.user_metadata?.full_name ?? data.user.user_metadata?.name;
       setAccountName(typeof metadataName === "string" && metadataName.trim() ? metadataName.trim() : email.split("@")[0] || "Compte connecté");
       setAccountEmail(email);
+      const platformRole = data.user.app_metadata?.platform_role;
+      if (platformRole === "admin") {
+        setAccountRole("platform_admin");
+        setWorkspaceLabel("Administration globale SIB");
+        return;
+      }
+      const { data: memberships } = await supabase!.from("organization_members")
+        .select("organization_id,role")
+        .eq("user_id", data.user.id)
+        .eq("is_active", true)
+        .order("created_at", { ascending: true })
+        .limit(1);
+      if (cancelled) return;
+      const membership = memberships?.[0] as { organization_id: string; role: string } | undefined;
+      if (membership) {
+        setAccountRole(membership.role as AccountRole);
+        const { data: organization } = await supabase!.from("organizations")
+          .select("name").eq("id", membership.organization_id).maybeSingle();
+        if (!cancelled && organization?.name) setWorkspaceLabel(organization.name);
+      }
     });
     return () => { cancelled = true; };
   }, []);
@@ -63,7 +87,7 @@ function App() {
   }
 
   useEffect(() => {
-    if (!supabase) return;
+    if (!supabase || accountRole === "platform_admin") return;
     let cancelled = false;
     async function loadMetrics() {
       const [routerResult, tunnelResult, walletResult] = await Promise.all([
@@ -82,7 +106,7 @@ function App() {
     }
     void loadMetrics();
     return () => { cancelled = true; };
-  }, []);
+  }, [accountRole]);
 
   const stats = statDefinitions.map((item, index) => ({ ...item, value: metrics[index] }));
 
@@ -95,9 +119,9 @@ function App() {
           <div><strong>SIB <em>WiFi</em></strong><small>MANAGER</small></div>
           <button className="close-menu" onClick={() => setSidebarOpen(false)} aria-label="Fermer"><X size={18}/></button><button className="collapse-menu" onClick={() => setSidebarCollapsed(v => !v)} aria-label={sidebarCollapsed ? "Développer le menu" : "Réduire le menu"} title={sidebarCollapsed ? "Développer le menu" : "Réduire le menu"}><Menu size={16}/></button>
         </div>
-        <div className="workspace"><span className="workspace-dot"/><div><b>Soritech Innov Business</b><small>Espace administration</small></div><ChevronDown size={15}/></div>
+        <div className="workspace"><span className="workspace-dot"/><div><b>{workspaceLabel}</b><small>{accountRole === "platform_admin" ? "Console Super Admin" : accountRole === "organization_admin" ? "Administration client" : "Espace utilisateur"}</small></div>{accountRole !== "platform_admin" && <ChevronDown size={15}/>}</div>
         <nav className="sidebar-navigation" aria-label="Navigation principale">
-          {navGroups.map(group => <div className="nav-group" key={group.title}>
+          {(accountRole === "platform_admin" ? [{ title: "PLATEFORME SIB", items: [{ label: "Console plateforme" as Section, icon: ShieldCheck }] }] : navGroups).map(group => <div className="nav-group" key={group.title}>
             <p className="nav-caption">{group.title}</p>
             {group.items.map(({ label, icon: Icon, tag }) => (
               <button key={label} title={sidebarCollapsed ? label : undefined} aria-current={active === label ? "page" : undefined} className={active === label ? "nav-item active" : "nav-item"} onClick={() => { setActive(label); setSidebarOpen(false); }}>
@@ -120,8 +144,15 @@ function App() {
         </header>
 
         <div className="content">
-          {active === "Vue générale" ? <>
-          <div className="page-heading"><div><div className="eyebrow">CENTRE DE PILOTAGE</div><h1>{active}</h1><p>Supervision centralisée de votre infrastructure Wi-Fi.</p></div><button className="primary-button" onClick={() => setActive("Installation IA")}><Bot size={17}/> Nouvelle installation IA</button></div>
+          {accountRole === "platform_admin" ? <section className="management-page">
+            <div className="page-heading"><div><div className="eyebrow">SUPER ADMIN</div><h1>Console plateforme</h1><p>Espace réservé à l'administration globale de SIB WiFi Manager.</p></div></div>
+            <div className="notice"><div className="notice-icon"><ShieldCheck size={18}/></div><div><b>Accès Super Admin détecté</b><p>Cette console est distincte des espaces clients. Les données et opérations d'une organisation ne sont pas exposées ici par les écrans clients.</p></div></div>
+            <section className="stats-grid">
+              {[["Organisations clientes","Gestion centralisée des espaces"],["Abonnements","Offres et renouvellements"],["Paiements","Transactions et rapprochements"],["Sécurité","Rôles et accès plateforme"]].map(([label,note]) => <article className="stat-card" key={label}><div className="stat-label">{label}</div><div className="stat-value">À configurer</div><div className="stat-note">{note}</div></article>)}
+            </section>
+            <article className="panel"><div className="panel-head"><div><h2>Console globale</h2><p>Les modules globaux seront raccordés à des API serveur réservées au rôle plateforme.</p></div><span className="soft-pill">Accès isolé</span></div><p>Les administrateurs clients continuent de gérer uniquement leur propre organisation depuis leur espace client.</p></article>
+          </section> : active === "Vue générale" ? <>
+          <div className="page-heading"><div><div className="eyebrow">{accountRole === "platform_admin" ? "ADMINISTRATION GLOBALE SIB" : "ESPACE CLIENT"}</div><h1>{active}</h1><p>{accountRole === "platform_admin" ? "Pilotage des services et de la plateforme SIB WiFi Manager." : "Supervision de l'infrastructure Wi-Fi de votre organisation."}</p></div><button className="primary-button" onClick={() => setActive("Installation IA")}><Bot size={17}/> Nouvelle installation IA</button></div>
 
           <div className="notice"><div className="notice-icon"><Activity size={18}/></div><div><b>Socle opérationnel en cours de construction</b><p>Les écrans clients, sites et routeurs sont prêts à interroger Supabase. Les migrations doivent être appliquées sur le projet dédié avant utilisation.</p></div></div>
 
