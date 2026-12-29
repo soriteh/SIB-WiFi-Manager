@@ -47,6 +47,37 @@ router.get("/routers/:routerId/connection-status", requireAuth, async (req, res)
   });
 });
 
+// Reserve a tenant-scoped WireGuard address. This does not create keys or
+// configure a peer; the SECURITY DEFINER RPC enforces organization role checks.
+router.post("/routers/:routerId/tunnel/reserve-address", requireAuth, async (req, res) => {
+  const parsed = paramsSchema.safeParse(req.params);
+  if (!parsed.success) return void res.status(400).json({ error: "INVALID_ROUTER_ID" });
+
+  const db = req.supabaseUserClient!;
+  const { data, error } = await db.rpc("reserve_router_tunnel_address", {
+    p_router_id: parsed.data.routerId,
+  });
+
+  if (error) {
+    const message = error.message || "";
+    if (message.includes("ROUTER_NOT_FOUND_OR_NOT_ACCESSIBLE")) {
+      return void res.status(404).json({ error: "ROUTER_NOT_FOUND" });
+    }
+    if (message.includes("INSUFFICIENT_ORGANIZATION_ROLE")) {
+      return void res.status(403).json({ error: "INSUFFICIENT_ORGANIZATION_ROLE" });
+    }
+    if (message.includes("WIREGUARD_ADDRESS_POOL_EXHAUSTED")) {
+      return void res.status(409).json({ error: "WIREGUARD_ADDRESS_POOL_EXHAUSTED" });
+    }
+    if (message.includes("AUTHENTICATION_REQUIRED")) {
+      return void res.status(401).json({ error: "AUTHENTICATION_REQUIRED" });
+    }
+    return void res.status(500).json({ error: "TUNNEL_ADDRESS_RESERVATION_FAILED" });
+  }
+
+  return void res.status(200).json({ allocation: data });
+});
+
 // Read-only operation. RLS first verifies that the caller can see this router.
 router.get("/routers/:routerId/hotspot/overview", requireAuth, async (req, res) => {
   const parsed = paramsSchema.safeParse(req.params);
