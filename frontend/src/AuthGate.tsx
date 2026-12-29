@@ -45,7 +45,19 @@ export default function AuthGate() {
       if (sessionError) setError(sessionError.message);
       const initialSession = data.session;
       const workspace = String(initialSession?.user.user_metadata?.workspace_name ?? "");
-      if (initialSession && workspace) {
+      let pending: { workspaceName?: string; phone?: string; fullName?: string } | null = null;
+      try {
+        const raw = window.localStorage.getItem("sib_oauth_signup");
+        if (raw) pending = JSON.parse(raw) as { workspaceName?: string; phone?: string; fullName?: string };
+      } catch { window.localStorage.removeItem("sib_oauth_signup"); }
+      if (initialSession && pending?.workspaceName) {
+        try {
+          await bootstrapWorkspace(initialSession, pending.workspaceName, pending.phone ?? "");
+          window.localStorage.removeItem("sib_oauth_signup");
+        } catch (cause) {
+          if (alive) setError(cause instanceof Error ? cause.message : "Initialisation de l'espace impossible.");
+        }
+      } else if (initialSession && workspace) {
         try {
           await bootstrapWorkspace(initialSession, workspace, String(initialSession.user.user_metadata?.phone ?? ""));
         } catch (cause) {
@@ -106,6 +118,30 @@ export default function AuthGate() {
     setBusy(false);
   }
 
+  async function signInWithProvider(provider: "google" | "azure" | "apple") {
+    if (!supabase) return;
+    setError(""); setNotice("");
+    if (mode === "signup") {
+      if (workspaceName.trim().length < 2) {
+        setError("Saisissez d'abord le nom de votre entreprise ou de votre espace.");
+        return;
+      }
+      window.localStorage.setItem("sib_oauth_signup", JSON.stringify({
+        workspaceName: workspaceName.trim(), phone: phone.trim(), fullName: fullName.trim(),
+      }));
+    }
+    setBusy(true);
+    const { error: oauthError } = await supabase.auth.signInWithOAuth({
+      provider,
+      options: { redirectTo: window.location.origin },
+    });
+    if (oauthError) {
+      window.localStorage.removeItem("sib_oauth_signup");
+      setError(oauthError.message);
+      setBusy(false);
+    }
+  }
+
   async function signOut() {
     if (!supabase) return;
     setBusy(true);
@@ -145,6 +181,12 @@ export default function AuthGate() {
         {notice && <div className="auth-notice">{notice}</div>}
         <button type="submit" disabled={busy}>{busy ? <LoaderCircle className="spin" size={17}/> : <>{mode === "signup" ? "Créer mon compte" : "Se connecter"} <ArrowRight size={17}/></>}</button>
       </form>
+      <div className="auth-oauth-separator"><span>ou continuer avec</span></div>
+      <div className="auth-oauth-buttons">
+        <button type="button" className="auth-oauth-button" disabled={busy} onClick={() => signInWithProvider("google")}><b className="oauth-google-mark">G</b><span>Google</span></button>
+        <button type="button" className="auth-oauth-button" disabled={busy} onClick={() => signInWithProvider("azure")}><b className="oauth-microsoft-mark">▦</b><span>Microsoft</span></button>
+        <button type="button" className="auth-oauth-button" disabled={busy} onClick={() => signInWithProvider("apple")}><b className="oauth-apple-mark">●</b><span>Apple</span></button>
+      </div>
       <button className="auth-switch" type="button" onClick={() => { setMode(mode === "signup" ? "login" : "signup"); setError(""); setNotice(""); }}>
         {mode === "signup" ? "Déjà inscrit ? Se connecter" : "Pas encore de compte ? Créer un compte"}
       </button>
