@@ -19,6 +19,7 @@ async function bootstrapWorkspace(session: Session, workspaceName: string, phone
       EMAIL_NOT_VERIFIED: "Vérifiez d'abord votre adresse e-mail, puis reconnectez-vous.",
       WORKSPACE_BOOTSTRAP_NOT_CONFIGURED: "Le service de création d'espace n'est pas encore configuré.",
       WORKSPACE_CREATION_FAILED: "La création de votre espace a échoué. Réessayez plus tard.",
+      PLATFORM_ADMIN_NO_CUSTOMER_WORKSPACE: "Cette adresse est réservée à l’administration globale SIB. Connectez-vous au compte Super Admin au lieu de créer un espace client.",
     };
     throw new Error(messages[payload.error ?? ""] ?? "Impossible de créer votre espace.");
   }
@@ -96,6 +97,11 @@ export default function AuthGate() {
     event.preventDefault();
     if (!supabase) return;
     if (password.length < 8) { setError("Le mot de passe doit contenir au moins 8 caractères."); return; }
+    if (email.trim().toLowerCase() === "soritechn@gmail.com") {
+      setError("Cette adresse est réservée à l’administration globale SIB. Utilisez la connexion Super Admin.");
+      setMode("login");
+      return;
+    }
     setBusy(true); setError(""); setNotice("");
     const { data, error: signupError } = await supabase.auth.signUp({
       email: email.trim().toLowerCase(),
