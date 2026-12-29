@@ -69,7 +69,7 @@ function App() {
       if (cancelled) return;
       const membership = memberships?.[0] as { organization_id: string; role: string } | undefined;
       if (membership) {
-        setAccountRole(membership.role as AccountRole);
+        setAccountRole(membership.role === "super_admin" ? "platform_admin" : membership.role as AccountRole);
         const { data: organization } = await supabase!.from("organizations")
           .select("name").eq("id", membership.organization_id).maybeSingle();
         if (!cancelled && organization?.name) setWorkspaceLabel(organization.name);
