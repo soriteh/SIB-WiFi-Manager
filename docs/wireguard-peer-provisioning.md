@@ -1,5 +1,15 @@
 # Provisionnement des pairs WireGuard SIB
 
+## Réservation d'adresse dans SIB
+
+La migration `supabase/migrations/0019_reserve_router_wireguard_addresses.sql` crée un registre privé des adresses VPN et la fonction `reserve_router_tunnel_address(uuid)`. L'API expose cette réservation via :
+
+`POST /api/v1/routers/:routerId/tunnel/reserve-address`
+
+La réservation est limitée aux membres autorisés de l'organisation du routeur (administrateur d'organisation ou technicien, selon les règles de rôles SIB). Elle est atomique, réutilise l'adresse déjà réservée au routeur et alloue une adresse unique dans le pool `10.80.0.2` à `10.80.0.254`. Les tables ne sont pas directement accessibles aux rôles `anon` et `authenticated` ; l'accès passe par la fonction contrôlée.
+
+Cette opération réserve uniquement l'adresse IP. Elle ne génère pas de clés, ne modifie pas le VPS, ne configure pas MikroTik et ne marque pas le tunnel comme connecté. Le pool doit correspondre au sous-réseau réellement configuré sur le futur serveur WireGuard.
+
 ## Script de provisionnement
 
 Le script `gateway/scripts/provision-wireguard-peer.sh` ajoute un pair à l'interface WireGuard du VPS et à sa configuration persistante.
