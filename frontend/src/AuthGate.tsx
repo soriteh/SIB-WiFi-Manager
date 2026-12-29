@@ -103,7 +103,12 @@ export default function AuthGate() {
       options: { data: { full_name: fullName.trim(), workspace_name: workspaceName.trim(), phone: phone.trim() } },
     });
     if (signupError) {
-      setError(signupError.message);
+      const message = signupError.message.toLowerCase();
+      if (message.includes("user already registered") || message.includes("already been registered") || message.includes("already exists")) {
+        setError("Cette adresse e-mail possède déjà un compte. Connectez-vous avec votre mot de passe ou choisissez un autre fournisseur de connexion associé à ce compte.");
+      } else {
+        setError(signupError.message);
+      }
     } else if (data.session) {
       try {
         await bootstrapWorkspace(data.session, workspaceName.trim(), phone.trim());
@@ -177,7 +182,7 @@ export default function AuthGate() {
         </>}
         <label htmlFor="auth-email">Adresse e-mail</label><input id="auth-email" type="email" autoComplete="email" required value={email} onChange={e => setEmail(e.target.value)} placeholder="nom@exemple.com"/>{mode === "signup" && <small className="auth-email-hint">Toutes les adresses e-mail valides sont acceptées : Gmail, Outlook, Yahoo, iCloud, Proton et adresses professionnelles.</small>}
         <label htmlFor="auth-password">Mot de passe</label><input id="auth-password" type="password" autoComplete={mode === "signup" ? "new-password" : "current-password"} minLength={mode === "signup" ? 8 : undefined} required value={password} onChange={e => setPassword(e.target.value)} placeholder={mode === "signup" ? "8 caractères minimum" : "Votre mot de passe"}/>
-        {error && <div className="auth-error">{error}</div>}
+        {error && <div className="auth-error">{error}{mode === "signup" && error.includes("possède déjà un compte") && <button type="button" onClick={() => { setMode("login"); setError(""); setNotice(""); }} style={{display:"block",marginTop:10,padding:0,border:0,background:"transparent",color:"inherit",textDecoration:"underline",fontWeight:700,cursor:"pointer"}}>Aller à la connexion</button>}</div>}
         {notice && <div className="auth-notice">{notice}</div>}
         <button type="submit" disabled={busy}>{busy ? <LoaderCircle className="spin" size={17}/> : <>{mode === "signup" ? "Créer mon compte" : "Se connecter"} <ArrowRight size={17}/></>}</button>
       </form>
