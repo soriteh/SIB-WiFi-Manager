@@ -1,7 +1,6 @@
 import { Router } from "express";
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:crypto";
 import { z } from "zod";
-import { createClient } from "@supabase/supabase-js";
 import { requireAuth } from "../middleware/require-auth.js";
 
 const router = Router();
@@ -71,13 +70,6 @@ router.post("/ticket-batches", requireAuth, async (req, res) => {
     return;
   }
 
-  const secretKey = process.env.SUPABASE_SECRET_KEY;
-  const supabaseUrl = process.env.SUPABASE_URL;
-  if (!secretKey || !supabaseUrl) {
-    res.status(503).json({ error: "TICKET_SERVICE_NOT_CONFIGURED" });
-    return;
-  }
-
   let key: Buffer;
   let pepper: string;
   try { ({ key, pepper } = loadSecrets()); }
@@ -97,10 +89,7 @@ router.post("/ticket-batches", requireAuth, async (req, res) => {
     };
   });
 
-  const admin = createClient(supabaseUrl, secretKey, {
-    auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false },
-  });
-  const { data: batchId, error: rpcError } = await admin.rpc("create_ticket_batch", {
+  const { data: batchId, error: rpcError } = await userDb.rpc("create_ticket_batch", {
     p_batch: {
       organization_id: input.organizationId, client_id: input.clientId,
       site_id: input.siteId, router_id: input.routerId, label: input.label,
