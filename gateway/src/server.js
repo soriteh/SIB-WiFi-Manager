@@ -57,6 +57,26 @@ function loadInventory() {
 
 const inventory = loadInventory();
 
+// Process-local guardrail. Production deployments should also enforce limits
+// at the private reverse proxy/firewall layer.
+const requestWindows = new Map();
+function withinRateLimit(key, limit = 60, windowMs = 60_000) {
+  const now = Date.now();
+  const current = requestWindows.get(key);
+  if (!current || now - current.startedAt >= windowMs) {
+    requestWindows.set(key, { startedAt: now, count: 1 });
+    return true;
+  }
+  current.count += 1;
+  return current.count <= limit;
+}
+setInterval(() => {
+  const now = Date.now();
+  for (const [key, value] of requestWindows) {
+    if (now - value.startedAt > 120_000) requestWindows.delete(key);
+  }
+}, 60_000).unref();
+
 app.get("/health", (_req, res) => {
   res.status(200).json({ service: "sib-routeros-gateway", status: "ok" });
 });
@@ -70,6 +90,11 @@ app.post("/v1/routeros/read", async (req, res) => {
   const { routerId, operation } = req.body || {};
   if (typeof routerId !== "string" || operation !== "hotspot.overview") {
     return res.status(400).json({ ok: false, error: "OPERATION_NOT_ALLOWED" });
+  }
+  const clientKey = req.ip || "unknown";
+  if (!withinRateLimit(`client:${clientKey}`, 120) ||
+      !withinRateLimit(`router:${routerId}`, 60)) {
+    return res.status(429).json({ ok: false, error: "RATE_LIMITED" });
   }
 
   const router = inventory.get(routerId);
