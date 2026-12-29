@@ -50,7 +50,8 @@ function App() {
   useEffect(() => {
     if (!supabase) return;
     let cancelled = false;
-    void supabase.auth.getUser().then(({ data }) => {
+    void (async () => {
+      const { data } = await supabase.auth.getUser();
       if (cancelled || !data.user) return;
       const email = data.user.email ?? "";
       const metadataName = data.user.user_metadata?.full_name ?? data.user.user_metadata?.name;
@@ -76,7 +77,7 @@ function App() {
           .select("name").eq("id", membership.organization_id).maybeSingle();
         if (!cancelled && organization?.name) setWorkspaceLabel(organization.name);
       }
-    });
+    })();
     return () => { cancelled = true; };
   }, []);
 
@@ -154,7 +155,7 @@ function App() {
             </section>
             <article className="panel"><div className="panel-head"><div><h2>Console globale</h2><p>Les modules globaux seront raccordés à des API serveur réservées au rôle plateforme.</p></div><span className="soft-pill">Accès isolé</span></div><p>Les administrateurs clients continuent de gérer uniquement leur propre organisation depuis leur espace client.</p></article>
           </section> : active === "Vue générale" ? <>
-          <div className="page-heading"><div><div className="eyebrow">{accountRole === "platform_admin" ? "ADMINISTRATION GLOBALE SIB" : "ESPACE CLIENT"}</div><h1>{active}</h1><p>{accountRole === "platform_admin" ? "Pilotage des services et de la plateforme SIB WiFi Manager." : "Supervision de l'infrastructure Wi-Fi de votre organisation."}</p></div><button className="primary-button" onClick={() => setActive("Installation IA")}><Bot size={17}/> Nouvelle installation IA</button></div>
+          <div className="page-heading"><div><div className="eyebrow">"ESPACE CLIENT"</div><h1>{active}</h1><p>"Supervision de l'infrastructure Wi-Fi de votre organisation."</p></div><button className="primary-button" onClick={() => setActive("Installation IA")}><Bot size={17}/> Nouvelle installation IA</button></div>
 
           <div className="notice"><div className="notice-icon"><Activity size={18}/></div><div><b>Socle opérationnel en cours de construction</b><p>Les écrans clients, sites et routeurs sont prêts à interroger Supabase. Les migrations doivent être appliquées sur le projet dédié avant utilisation.</p></div></div>
 
