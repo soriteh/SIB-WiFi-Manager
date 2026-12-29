@@ -139,7 +139,7 @@ export default function AuthGate() {
           <label htmlFor="auth-workspace">Nom de votre entreprise ou espace</label><input id="auth-workspace" required minLength={2} maxLength={120} value={workspaceName} onChange={e => setWorkspaceName(e.target.value)} placeholder="Ex. Mon entreprise Wi-Fi"/>
           <label htmlFor="auth-phone">Téléphone</label><input id="auth-phone" type="tel" autoComplete="tel" value={phone} onChange={e => setPhone(e.target.value)} placeholder="+224 ..."/>
         </>}
-        <label htmlFor="auth-email">Adresse e-mail</label><input id="auth-email" type="email" autoComplete="email" required value={email} onChange={e => setEmail(e.target.value)} placeholder="nom@entreprise.com"/>
+        <label htmlFor="auth-email">Adresse e-mail</label><input id="auth-email" type="email" autoComplete="email" required value={email} onChange={e => setEmail(e.target.value)} placeholder="nom@exemple.com"/>{mode === "signup" && <small className="auth-email-hint">Toutes les adresses e-mail valides sont acceptées : Gmail, Outlook, Yahoo, iCloud, Proton et adresses professionnelles.</small>}
         <label htmlFor="auth-password">Mot de passe</label><input id="auth-password" type="password" autoComplete={mode === "signup" ? "new-password" : "current-password"} minLength={mode === "signup" ? 8 : undefined} required value={password} onChange={e => setPassword(e.target.value)} placeholder={mode === "signup" ? "8 caractères minimum" : "Votre mot de passe"}/>
         {error && <div className="auth-error">{error}</div>}
         {notice && <div className="auth-notice">{notice}</div>}
@@ -148,7 +148,7 @@ export default function AuthGate() {
       <button className="auth-switch" type="button" onClick={() => { setMode(mode === "signup" ? "login" : "signup"); setError(""); setNotice(""); }}>
         {mode === "signup" ? "Déjà inscrit ? Se connecter" : "Pas encore de compte ? Créer un compte"}
       </button>
-      <div className="auth-foot"><ShieldCheck size={15}/> Compte protégé par Supabase Auth et vérification de l'adresse e-mail.</div>
+      <div className="auth-foot"><ShieldCheck size={15}/> Compte protégé par Supabase Auth. Utilisez une adresse e-mail à laquelle vous avez accès.</div>
     </div></div>;
   }
 
