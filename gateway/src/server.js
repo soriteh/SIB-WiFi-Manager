@@ -64,6 +64,8 @@ function withinRateLimit(key, limit = 60, windowMs = 60_000) {
   const now = Date.now();
   const current = requestWindows.get(key);
   if (!current || now - current.startedAt >= windowMs) {
+    // Bound memory use if the gateway receives many distinct source IPs.
+    if (!current && requestWindows.size >= 10_000) return false;
     requestWindows.set(key, { startedAt: now, count: 1 });
     return true;
   }
