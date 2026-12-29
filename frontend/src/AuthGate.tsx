@@ -173,7 +173,7 @@ export default function AuthGate() {
       <div className="auth-icon">{mode === "signup" ? <UserPlus size={22}/> : <Wifi size={22}/>}</div>
       <div className="auth-kicker">ESPACE SÉCURISÉ</div>
       <h1>{mode === "signup" ? "Créer votre espace" : "Bienvenue"}</h1>
-      <p>{mode === "signup" ? "Inscrivez-vous librement et démarrez votre propre espace de gestion Wi-Fi, indépendant de Soritech Innov Business." : "Connectez-vous pour gérer votre infrastructure Wi-Fi."}</p>
+      <p>{mode === "signup" ? "Inscrivez-vous librement et devenez administrateur de votre propre espace client. Le compte administrateur de la plateforme SIB est distinct et réservé à l'équipe SIB." : "Connectez-vous pour gérer votre infrastructure Wi-Fi."}</p>
       <form onSubmit={mode === "signup" ? signUp : signIn} className="auth-form">
         {mode === "signup" && <>
           <label htmlFor="auth-name">Nom complet</label><input id="auth-name" required minLength={2} maxLength={120} autoComplete="name" value={fullName} onChange={e => setFullName(e.target.value)} placeholder="Votre nom complet"/>
