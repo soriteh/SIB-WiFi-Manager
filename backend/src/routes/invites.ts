@@ -31,8 +31,8 @@ router.post("/invites", requireAuth, async (req, res) => {
     .eq("organization_id", organizationId).eq("user_id", actor.id)
     .eq("is_active", true).maybeSingle();
 
-  if (membershipError || membership?.role !== "super_admin") {
-    res.status(403).json({ error: "SUPER_ADMIN_REQUIRED" });
+  if (membershipError || !membership || !["super_admin", "organization_admin"].includes(membership.role)) {
+    res.status(403).json({ error: "ORGANIZATION_ADMIN_REQUIRED" });
     return;
   }
 
