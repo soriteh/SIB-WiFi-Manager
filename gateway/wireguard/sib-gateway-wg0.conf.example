@@ -1,0 +1,13 @@
+# Exemple de configuration du pair WireGuard côté serveur passerelle.
+# Remplacer les valeurs de démonstration ; ne jamais committer une vraie clé privée.
+[Interface]
+Address = 10.80.0.1/24
+ListenPort = 51820
+PrivateKey = <GATEWAY_PRIVATE_KEY>
+
+# Un bloc [Peer] distinct par routeur MikroTik.
+# L'adresse AllowedIPs doit être unique par routeur.
+[Peer]
+PublicKey = <ROUTER_PUBLIC_KEY>
+AllowedIPs = 10.80.0.2/32
+PersistentKeepalive = 25
