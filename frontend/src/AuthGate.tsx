@@ -181,11 +181,11 @@ export default function AuthGate() {
         {notice && <div className="auth-notice">{notice}</div>}
         <button type="submit" disabled={busy}>{busy ? <LoaderCircle className="spin" size={17}/> : <>{mode === "signup" ? "Créer mon compte" : "Se connecter"} <ArrowRight size={17}/></>}</button>
       </form>
-      <div className="auth-oauth-separator"><span>ou continuer avec</span></div>
-      <div className="auth-oauth-buttons">
-        <button type="button" className="auth-oauth-button" disabled={busy} onClick={() => signInWithProvider("google")}><b className="oauth-google-mark">G</b><span>Google</span></button>
-        <button type="button" className="auth-oauth-button" disabled={busy} onClick={() => signInWithProvider("azure")}><b className="oauth-microsoft-mark">▦</b><span>Microsoft</span></button>
-        <button type="button" className="auth-oauth-button" disabled={busy} onClick={() => signInWithProvider("apple")}><b className="oauth-apple-mark">●</b><span>Apple</span></button>
+      <div style={{display:"flex",alignItems:"center",gap:12,margin:"20px 0 12px",color:"#8290a5",fontSize:12}}><span style={{height:1,background:"#dbe2ea",flex:1}}/><span>ou continuer avec</span><span style={{height:1,background:"#dbe2ea",flex:1}}/></div>
+      <div style={{display:"grid",gridTemplateColumns:"repeat(3,minmax(0,1fr))",gap:8}}>
+        <button type="button" disabled={busy} onClick={() => signInWithProvider("google")} style={{minHeight:44,border:"1px solid #d8e0e9",borderRadius:9,background:"#fff",color:"#17243a",display:"flex",alignItems:"center",justifyContent:"center",gap:7,cursor:"pointer",fontWeight:600}}><b style={{color:"#4285F4",fontSize:17}}>G</b><span>Google</span></button>
+        <button type="button" disabled={busy} onClick={() => signInWithProvider("azure")} style={{minHeight:44,border:"1px solid #d8e0e9",borderRadius:9,background:"#fff",color:"#17243a",display:"flex",alignItems:"center",justifyContent:"center",gap:7,cursor:"pointer",fontWeight:600}}><b style={{color:"#0078D4",fontSize:17}}>▦</b><span>Microsoft</span></button>
+        <button type="button" disabled={busy} onClick={() => signInWithProvider("apple")} style={{minHeight:44,border:"1px solid #d8e0e9",borderRadius:9,background:"#fff",color:"#17243a",display:"flex",alignItems:"center",justifyContent:"center",gap:7,cursor:"pointer",fontWeight:600}}><b style={{color:"#111",fontSize:17}}>●</b><span>Apple</span></button>
       </div>
       <button className="auth-switch" type="button" onClick={() => { setMode(mode === "signup" ? "login" : "signup"); setError(""); setNotice(""); }}>
         {mode === "signup" ? "Déjà inscrit ? Se connecter" : "Pas encore de compte ? Créer un compte"}
