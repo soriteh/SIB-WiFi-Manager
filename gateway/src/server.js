@@ -1,0 +1,135 @@
+import express from "express";
+import helmet from "helmet";
+import { timingSafeEqual } from "node:crypto";
+import { isIP } from "node:net";
+
+const app = express();
+app.disable("x-powered-by");
+app.use(helmet());
+app.use(express.json({ limit: "8kb", strict: true }));
+
+const port = Number(process.env.PORT || 4100);
+const token = process.env.GATEWAY_TOKEN || "";
+if (Buffer.byteLength(token) < 32) {
+  throw new Error("GATEWAY_TOKEN must contain at least 32 bytes");
+}
+
+function safeEqual(a, b) {
+  const left = Buffer.from(a);
+  const right = Buffer.from(b);
+  return left.length === right.length && timingSafeEqual(left, right);
+}
+
+function isPrivateIPv4(host) {
+  if (isIP(host) !== 4) return false;
+  const octets = host.split(".").map(Number);
+  return octets[0] === 10 ||
+    (octets[0] === 172 && octets[1] >= 16 && octets[1] <= 31) ||
+    (octets[0] === 192 && octets[1] === 168);
+}
+
+function loadInventory() {
+  let parsed;
+  try {
+    parsed = JSON.parse(process.env.ROUTER_INVENTORY_JSON || "[]");
+  } catch {
+    throw new Error("ROUTER_INVENTORY_JSON must be valid JSON");
+  }
+  if (!Array.isArray(parsed)) throw new Error("Router inventory must be an array");
+  const map = new Map();
+  for (const item of parsed) {
+    if (!item || typeof item.routerId !== "string" || map.has(item.routerId)) {
+      throw new Error("Invalid or duplicate router inventory ID");
+    }
+    const url = new URL(item.url);
+    if (url.protocol !== "https:" || !isPrivateIPv4(url.hostname) ||
+        url.username || url.password || url.search || url.hash) {
+      throw new Error("Each router URL must be HTTPS on a private WireGuard IPv4 address");
+    }
+    if (typeof item.username !== "string" || typeof item.password !== "string" ||
+        !item.username || !item.password) {
+      throw new Error("Router credentials are missing");
+    }
+    map.set(item.routerId, { url: url.origin, username: item.username, password: item.password });
+  }
+  return map;
+}
+
+const inventory = loadInventory();
+
+app.get("/health", (_req, res) => {
+  res.status(200).json({ service: "sib-routeros-gateway", status: "ok" });
+});
+
+app.post("/v1/routeros/read", async (req, res) => {
+  const supplied = (req.get("authorization") || "").replace(/^Bearer\\s+/i, "");
+  if (!supplied || !safeEqual(supplied, token)) {
+    return res.status(401).json({ ok: false, error: "UNAUTHORIZED" });
+  }
+
+  const { routerId, operation } = req.body || {};
+  if (typeof routerId !== "string" || operation !== "hotspot.overview") {
+    return res.status(400).json({ ok: false, error: "OPERATION_NOT_ALLOWED" });
+  }
+
+  const router = inventory.get(routerId);
+  if (!router) return res.status(404).json({ ok: false, error: "ROUTER_NOT_PROVISIONED" });
+
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 6500);
+  try {
+    const auth = Buffer.from(`${router.username}:${router.password}`).toString("base64");
+    const read = async (path) => {
+      const response = await fetch(`${router.url}/rest/${path}`, {
+        headers: { authorization: `Basic ${auth}`, accept: "application/json" },
+        signal: controller.signal
+      });
+      if (!response.ok) throw new Error("ROUTEROS_READ_FAILED");
+      const data = await response.json();
+      return Array.isArray(data) ? data : [];
+    };
+
+    const [profilesRaw, usersRaw, activeRaw] = await Promise.all([
+      read("ip/hotspot/profile"),
+      read("ip/hotspot/user"),
+      read("ip/hotspot/active")
+    ]);
+
+    const profiles = profilesRaw.map(x => ({
+      name: x.name ?? null,
+      rateLimit: x["rate-limit"] ?? null,
+      sessionTimeout: x["session-timeout"] ?? null,
+      sharedUsers: x["shared-users"] ?? null
+    }));
+    const users = usersRaw.map(x => ({
+      name: x.name ?? null,
+      profile: x.profile ?? null,
+      disabled: x.disabled === "true" || x.disabled === true,
+      comment: x.comment ?? null
+    }));
+    const activeSessions = activeRaw.map(x => ({
+      user: x.user ?? null,
+      address: x.address ?? null,
+      macAddress: x["mac-address"] ?? null,
+      uptime: x.uptime ?? null,
+      bytesIn: x["bytes-in"] ?? null,
+      bytesOut: x["bytes-out"] ?? null
+    }));
+
+    return res.json({
+      ok: true,
+      routerId,
+      operation,
+      data: { profiles, users, activeSessions }
+    });
+  } catch {
+    return res.status(502).json({ ok: false, error: "ROUTEROS_UNAVAILABLE" });
+  } finally {
+    clearTimeout(timeout);
+  }
+});
+
+app.use((_req, res) => res.status(404).json({ error: "NOT_FOUND" }));
+app.listen(port, "0.0.0.0", () => {
+  console.log(`SIB RouterOS Gateway listening on ${port}`);
+});
