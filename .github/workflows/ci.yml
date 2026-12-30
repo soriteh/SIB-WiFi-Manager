@@ -32,3 +32,10 @@ jobs:
           node-version: 22
       - run: npm install --no-audit --no-fund
       - run: npm run build
+
+  wireguard-validation:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate WireGuard peer input rules
+        run: bash gateway/scripts/test-provision-wireguard-validation.sh
