@@ -1,5 +1,5 @@
 import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
-import { Building2, Cable, CircleDollarSign, LoaderCircle, MapPin, Plus, RefreshCw, Router as RouterIcon, Users, Wifi } from "lucide-react";
+import { Activity, Building2, Cable, CircleDollarSign, LoaderCircle, MapPin, Plus, RefreshCw, Router as RouterIcon, Users, Wifi } from "lucide-react";
 import { supabase } from "../lib/supabase";
 
 type Membership = { organization_id: string; role: string; is_active: boolean };
@@ -9,6 +9,7 @@ type Site = { id: string; client_id: string; name: string; address: string | nul
 type RouterRow = { id: string; client_id: string; site_id: string; display_name: string; model: string | null; subscription_status: string; tunnel_status: string; hotspot_status: string };
 type Wallet = { id: string; owner_user_id: string | null; owner_client_id: string | null; balance_credits: number };
 type TunnelStatus = { allocation?: { vpnAddress?: string; status?: string } | null; request?: { id?: string; status?: string; attemptCount?: number; lastErrorCode?: string | null; updatedAt?: string } | null };
+type HotspotOverview = { profiles: Array<{ name?: string | null; rateLimit?: string | null }>; users: Array<{ name?: string | null; disabled?: boolean }>; activeSessions: Array<{ user?: string | null; uptime?: string | null; bytesIn?: string | number | null; bytesOut?: string | number | null }> };
 
 export default function ManagementPage({ section }: { section: string }) {
   const db = supabase;
@@ -49,6 +50,9 @@ export default function ManagementPage({ section }: { section: string }) {
   const [tunnelActionId, setTunnelActionId] = useState("");
   const [tunnelStatuses, setTunnelStatuses] = useState<Record<string, TunnelStatus>>({});
   const [tunnelStatusLoading, setTunnelStatusLoading] = useState(false);
+  const [hotspotData, setHotspotData] = useState<Record<string, HotspotOverview>>({});
+  const [hotspotLoadingId, setHotspotLoadingId] = useState("");
+  const [hotspotErrors, setHotspotErrors] = useState<Record<string, string>>({});
 
   const role = memberships.find(m => m.organization_id === organizationId)?.role ?? "";
   const canManage = role === "technician" || role === "super_admin" || role === "organization_admin";
@@ -261,6 +265,28 @@ export default function ManagementPage({ section }: { section: string }) {
     return () => window.clearInterval(interval);
   }, [section, routers, refreshTunnelStatuses]);
 
+  async function loadHotspotOverview(routerId: string) {
+    if (!db || hotspotLoadingId) return;
+    setHotspotLoadingId(routerId);
+    setHotspotErrors(previous => ({ ...previous, [routerId]: "" }));
+    try {
+      const { data: sessionData, error: sessionError } = await db.auth.getSession();
+      const token = sessionData.session?.access_token;
+      if (sessionError || !token) throw new Error("Session expirée. Reconnectez-vous.");
+      const apiBase = import.meta.env.VITE_API_BASE_URL?.trim();
+      if (!apiBase) throw new Error("API non configurée.");
+      const response = await fetch(apiBase.replace(/\/$/, "") + "/api/v1/routers/" + routerId + "/hotspot/overview", { headers: { Authorization: "Bearer " + token } });
+      const payload = await response.json().catch(() => ({})) as { error?: string; data?: HotspotOverview };
+      if (!response.ok) {
+        const messages: Record<string, string> = { ROUTER_TUNNEL_NOT_CONNECTED: "Tunnel VPN non connecté.", ROUTEROS_GATEWAY_NOT_CONFIGURED: "Passerelle privée RouterOS non configurée.", ROUTEROS_GATEWAY_ROUTER_UNAVAILABLE: "Routeur absent de l’inventaire de la passerelle." };
+        throw new Error(messages[payload.error ?? ""] ?? payload.error ?? "Lecture Hotspot impossible.");
+      }
+      if (!payload.data) throw new Error("Réponse Hotspot invalide.");
+      setHotspotData(previous => ({ ...previous, [routerId]: payload.data! }));
+    } catch (cause) {
+      setHotspotErrors(previous => ({ ...previous, [routerId]: cause instanceof Error ? cause.message : "Lecture Hotspot impossible." }));
+    } finally { setHotspotLoadingId(""); }
+  }
   async function requestTunnel(routerId: string) {
     if (!db || !canManage || tunnelActionId) return;
     setTunnelActionId(routerId); setError(""); setSuccess("");
@@ -344,7 +370,7 @@ export default function ManagementPage({ section }: { section: string }) {
       <div className="page-heading"><div><div className="eyebrow">INFRASTRUCTURE MIKROTIK</div><h1>Routeurs</h1><p>Enregistrement, abonnement mensuel et état du tunnel VPN.</p></div><button className="secondary-button" onClick={() => void load()}><RefreshCw size={15}/> Actualiser</button></div>
       {error && <div className="management-alert error">{error}</div>}{success && <div className="management-alert success">{success}</div>}
       {canManage && <form className="data-panel data-form router-form" onSubmit={addRouter}><div className="data-panel-head"><h2><RouterIcon size={16}/> Enregistrer un routeur</h2><span className="status-chip charge-chip">1er mois débité à l'ajout</span></div><div className="form-fields-grid"><div><label>Client *</label><select required value={routerClientId} onChange={e=>{setRouterClientId(e.target.value);setRouterSiteId("");}}><option value="">Sélectionner</option>{clients.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></div><div><label>Site *</label><select required value={routerSiteId} onChange={e=>setRouterSiteId(e.target.value)}><option value="">Sélectionner</option>{selectedRouterSites.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></div><div><label>Nom du routeur *</label><input required value={routerName} onChange={e=>setRouterName(e.target.value)} placeholder="Ex. MikroTik principal"/></div><div><label>Modèle</label><input value={routerModel} onChange={e=>setRouterModel(e.target.value)} placeholder="Ex. hAP ax3 / RB5009"/></div><div className="form-wide"><label>Portefeuille à débiter *</label><select required value={payerWalletId} onChange={e=>setPayerWalletId(e.target.value)}><option value="">Choisir le payeur</option>{wallets.map(w=><option key={w.id} value={w.id}>{walletLabel(w)} · {w.balance_credits.toLocaleString("fr-FR")} crédits</option>)}</select></div></div><div className="billing-note"><CircleDollarSign size={16}/><span>Tarif mensuel : {monthlyCredits.toLocaleString("fr-FR")} crédits{gnfPerCredit !== null ? `, soit ${(monthlyCredits * gnfPerCredit).toLocaleString("fr-FR")} GNF` : " · taux GNF/crédit à configurer"}. Le débit est effectué à l'ajout. Le tunnel VPN reste indépendant et sera activé ensuite par script WinBox.</span></div><button className="form-submit" disabled={busy || !clients.length || !sites.length || !wallets.length}><Plus size={15}/> Enregistrer et facturer le premier mois</button></form>}
-      <div className="data-panel"><div className="data-panel-head"><h2>Parc de routeurs</h2><div className="router-head-actions"><span>{tunnelStatusLoading ? "Actualisation VPN…" : "Suivi VPN · actualisation 15 s"}</span><button className="secondary-button tunnel-refresh-button" onClick={() => void refreshTunnelStatuses()} disabled={tunnelStatusLoading}><RefreshCw size={13} className={tunnelStatusLoading ? "spin" : ""}/> Actualiser</button></div></div>{routers.length ? routers.map(r=><div className="data-row router-data-row" key={r.id}><div className="data-avatar"><RouterIcon size={16}/></div><div><b>{r.display_name}</b><small>{clientLabel(r.client_id)} · {siteLabel(r.site_id)} · {r.model || "Modèle non précisé"}</small><div className="router-state"><span>Abonnement : {r.subscription_status}</span><span>Tunnel : {r.tunnel_status}</span><span>Hotspot : {r.hotspot_status}</span></div>{tunnelStatuses[r.id]?.allocation?.vpnAddress && <div className="tunnel-live-status"><span>VPN {tunnelStatuses[r.id]?.allocation?.vpnAddress}</span><b data-state={tunnelStatuses[r.id]?.request?.status ?? "reserved"}>{tunnelStatuses[r.id]?.request?.status === "connected" ? "Connecté" : tunnelStatuses[r.id]?.request?.status === "processing" ? "Provisionnement" : tunnelStatuses[r.id]?.request?.status === "peer_created" ? "Pair créé" : tunnelStatuses[r.id]?.request?.status === "failed" ? "Échec" : tunnelStatuses[r.id]?.request?.status === "queued" ? "En attente" : "Adresse réservée"}</b></div>}{canManage && <button className="secondary-button tunnel-request-button" onClick={() => void requestTunnel(r.id)} disabled={Boolean(tunnelActionId)}><Cable size={14}/>{tunnelActionId === r.id ? "Demande en cours…" : "Demander le tunnel VPN"}</button>}</div></div>) : <div className="empty-state">Aucun routeur enregistré.</div>}</div>
+      <div className="data-panel"><div className="data-panel-head"><h2>Parc de routeurs</h2><div className="router-head-actions"><span>{tunnelStatusLoading ? "Actualisation VPN…" : "Suivi VPN · actualisation 15 s"}</span><button className="secondary-button tunnel-refresh-button" onClick={() => void refreshTunnelStatuses()} disabled={tunnelStatusLoading}><RefreshCw size={13} className={tunnelStatusLoading ? "spin" : ""}/> Actualiser</button></div></div>{routers.length ? routers.map(r=><div className="data-row router-data-row" key={r.id}><div className="data-avatar"><RouterIcon size={16}/></div><div><b>{r.display_name}</b><small>{clientLabel(r.client_id)} · {siteLabel(r.site_id)} · {r.model || "Modèle non précisé"}</small><div className="router-state"><span>Abonnement : {r.subscription_status}</span><span>Tunnel : {r.tunnel_status}</span><span>Hotspot : {r.hotspot_status}</span></div>{tunnelStatuses[r.id]?.allocation?.vpnAddress && <div className="tunnel-live-status"><span>VPN {tunnelStatuses[r.id]?.allocation?.vpnAddress}</span><b data-state={tunnelStatuses[r.id]?.request?.status ?? "reserved"}>{tunnelStatuses[r.id]?.request?.status === "connected" ? "Connecté" : tunnelStatuses[r.id]?.request?.status === "processing" ? "Provisionnement" : tunnelStatuses[r.id]?.request?.status === "peer_created" ? "Pair créé" : tunnelStatuses[r.id]?.request?.status === "failed" ? "Échec" : tunnelStatuses[r.id]?.request?.status === "queued" ? "En attente" : "Adresse réservée"}</b></div>}{<button className="secondary-button hotspot-read-button" onClick={() => void loadHotspotOverview(r.id)} disabled={Boolean(hotspotLoadingId) || r.tunnel_status !== "connected"}><Activity size={14}/>{hotspotLoadingId === r.id ? "Lecture Hotspot…" : "Statistiques Hotspot"}</button>}{hotspotErrors[r.id] && <div className="hotspot-inline-error">{hotspotErrors[r.id]}</div>}{hotspotData[r.id] && <div className="hotspot-metrics"><div><b>{hotspotData[r.id].activeSessions.length}</b><small>Sessions actives</small></div><div><b>{hotspotData[r.id].users.length}</b><small>Utilisateurs Hotspot</small></div><div><b>{hotspotData[r.id].profiles.length}</b><small>Profils</small></div></div>}{canManage && <button className="secondary-button tunnel-request-button" onClick={() => void requestTunnel(r.id)} disabled={Boolean(tunnelActionId)}><Cable size={14}/>{tunnelActionId === r.id ? "Demande en cours…" : "Demander le tunnel VPN"}</button>}</div></div>) : <div className="empty-state">Aucun routeur enregistré.</div>}</div>
     </section>;
   }
 
