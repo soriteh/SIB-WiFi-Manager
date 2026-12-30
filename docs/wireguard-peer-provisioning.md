@@ -1,5 +1,18 @@
 # Provisionnement des pairs WireGuard SIB
 
+## File de traitement privée (leases)
+
+La migration `0021_claim_router_tunnel_provisioning_jobs.sql` ajoute des leases et deux fonctions réservées à `service_role` :
+
+- `claim_router_tunnel_provisioning_requests(worker_id, limit, lease_seconds)` réclame atomiquement les demandes en attente ou dont le lease a expiré, avec `FOR UPDATE SKIP LOCKED`.
+- `finish_router_tunnel_provisioning_request(request_id, worker_id, status, error_code)` permet au worker propriétaire du lease de publier un état contrôlé.
+
+Les lots sont limités à 10 demandes, les leases à 30–600 secondes et le nombre de tentatives à 10. Les rôles `anon` et `authenticated` ne peuvent pas appeler ces fonctions. Les données retournées ne contiennent aucune clé privée.
+
+La vérification des privilèges a confirmé que `service_role` peut appeler les deux fonctions et que `authenticated` ne le peut pas.
+
+**Limite actuelle :** la file est prête à être consommée, mais aucun worker de production n'est encore déployé. Le worker devra être hébergé dans l'infrastructure privée, utiliser la clé Supabase côté serveur uniquement, puis appliquer les règles de stockage et de livraison sécurisée des paramètres WireGuard avant toute mise en service.
+
 ## Demande de provisionnement depuis l'API SIB
 
 Après réservation d'une adresse, un membre autorisé peut créer une demande de provisionnement :
