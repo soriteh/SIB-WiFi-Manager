@@ -225,7 +225,7 @@ export default function ManagementPage({ section }: { section: string }) {
       if (sessionError || !token) throw new Error("Session expirée. Reconnectez-vous.");
       const apiBase = import.meta.env.VITE_API_BASE_URL?.trim();
       if (!apiBase) throw new Error("API non configurée : VITE_API_BASE_URL est manquant.");
-      const base = apiBase.replace(/\\/$/, "");
+      const base = apiBase.replace(/\/$/, "");
       const headers = { Authorization: "Bearer " + token, "Content-Type": "application/json" };
       const reserveResponse = await fetch(base + "/api/v1/routers/" + routerId + "/tunnel/reserve-address", { method: "POST", headers });
       const reservePayload = await reserveResponse.json().catch(() => ({})) as { error?: string; allocation?: { vpnAddress?: string } };
