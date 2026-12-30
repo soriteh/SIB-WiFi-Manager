@@ -145,3 +145,14 @@ body,.app-shell,.auth-screen,.claim-screen{background-color:#071426;background-i
 @media(prefers-reduced-motion:reduce){
   .app-shell:before,.app-shell:after{animation:none!important}
 }
+
+.tunnel-live-status{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:9px;padding:8px 10px;border:1px solid rgba(83,153,221,.16);border-radius:7px;background:#091a2e;animation:sib-fade .35s ease both}
+.tunnel-live-status span{font:600 9px ui-monospace,SFMono-Regular,Menlo,monospace;color:#8eb7e4;letter-spacing:.2px}
+.tunnel-live-status b{display:inline-flex;align-items:center;gap:6px;font-size:9px;font-weight:700;color:#9db3ce}
+.tunnel-live-status b:before{content:"";width:6px;height:6px;border-radius:50%;background:#8396ad;box-shadow:0 0 0 3px rgba(131,150,173,.09)}
+.tunnel-live-status b[data-state="connected"]{color:#8de5be}
+.tunnel-live-status b[data-state="connected"]:before{background:#37d69a;box-shadow:0 0 0 3px rgba(55,214,154,.12);animation:sib-pulse 2s infinite}
+.tunnel-live-status b[data-state="processing"],.tunnel-live-status b[data-state="queued"]{color:#ffca91}
+.tunnel-live-status b[data-state="processing"]:before,.tunnel-live-status b[data-state="queued"]:before{background:#ff9c45;animation:sib-pulse 1.5s infinite}
+.tunnel-live-status b[data-state="failed"]{color:#ff9d9d}
+.tunnel-live-status b[data-state="failed"]:before{background:#ff6868}
