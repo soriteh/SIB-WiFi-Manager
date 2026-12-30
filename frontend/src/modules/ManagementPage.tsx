@@ -1,5 +1,5 @@
 import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
-import { Building2, CircleDollarSign, LoaderCircle, MapPin, Plus, RefreshCw, Router as RouterIcon, Users, Wifi } from "lucide-react";
+import { Building2, Cable, CircleDollarSign, LoaderCircle, MapPin, Plus, RefreshCw, Router as RouterIcon, Users, Wifi } from "lucide-react";
 import { supabase } from "../lib/supabase";
 
 type Membership = { organization_id: string; role: string; is_active: boolean };
@@ -44,7 +44,7 @@ export default function ManagementPage({ section }: { section: string }) {
   const [routerModel, setRouterModel] = useState("");
   const [payerWalletId, setPayerWalletId] = useState("");
   const [monthlyCredits, setMonthlyCredits] = useState(1000);
-  const [gnfPerCredit, setGnfPerCredit] = useState<number | null>(null);
+  const [gnfPerCredit, setGnfPerCredit] = useState<number | null>(null);\n  const [tunnelActionId, setTunnelActionId] = useState("");
 
   const role = memberships.find(m => m.organization_id === organizationId)?.role ?? "";
   const canManage = role === "technician" || role === "super_admin" || role === "organization_admin";
@@ -216,6 +216,31 @@ export default function ManagementPage({ section }: { section: string }) {
     setBusy(false);
   }
 
+  async function requestTunnel(routerId: string) {
+    if (!db || !canManage || tunnelActionId) return;
+    setTunnelActionId(routerId); setError(""); setSuccess("");
+    try {
+      const { data: sessionData, error: sessionError } = await db.auth.getSession();
+      const token = sessionData.session?.access_token;
+      if (sessionError || !token) throw new Error("Session expirée. Reconnectez-vous.");
+      const apiBase = import.meta.env.VITE_API_BASE_URL?.trim();
+      if (!apiBase) throw new Error("API non configurée : VITE_API_BASE_URL est manquant.");
+      const base = apiBase.replace(/\\/$/, "");
+      const headers = { Authorization: "Bearer " + token, "Content-Type": "application/json" };
+      const reserveResponse = await fetch(base + "/api/v1/routers/" + routerId + "/tunnel/reserve-address", { method: "POST", headers });
+      const reservePayload = await reserveResponse.json().catch(() => ({})) as { error?: string; allocation?: { vpnAddress?: string } };
+      if (!reserveResponse.ok) throw new Error(reservePayload.error ?? "Réservation de l'adresse VPN impossible.");
+      const provisionResponse = await fetch(base + "/api/v1/routers/" + routerId + "/tunnel/provision", { method: "POST", headers });
+      const provisionPayload = await provisionResponse.json().catch(() => ({})) as { error?: string; request?: { status?: string } };
+      if (!provisionResponse.ok) throw new Error(provisionPayload.error ?? "Demande de provisionnement impossible.");
+      setSuccess("Demande enregistrée pour " + (reservePayload.allocation?.vpnAddress ?? "l'adresse VPN réservée") + ". État : " + (provisionPayload.request?.status ?? "queued") + ". Le worker privé doit encore être déployé.");
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Impossible de demander le tunnel.");
+    } finally {
+      setTunnelActionId("");
+    }
+  }
+
   const clientLabel = (id: string) => clients.find(c => c.id === id)?.name ?? "Client";
   const siteLabel = (id: string) => sites.find(s => s.id === id)?.name ?? "Site";
   const walletLabel = (wallet: Wallet) => wallet.owner_user_id === userId
@@ -274,7 +299,7 @@ export default function ManagementPage({ section }: { section: string }) {
       <div className="page-heading"><div><div className="eyebrow">INFRASTRUCTURE MIKROTIK</div><h1>Routeurs</h1><p>Enregistrement, abonnement mensuel et état du tunnel VPN.</p></div><button className="secondary-button" onClick={() => void load()}><RefreshCw size={15}/> Actualiser</button></div>
       {error && <div className="management-alert error">{error}</div>}{success && <div className="management-alert success">{success}</div>}
       {canManage && <form className="data-panel data-form router-form" onSubmit={addRouter}><div className="data-panel-head"><h2><RouterIcon size={16}/> Enregistrer un routeur</h2><span className="status-chip charge-chip">1er mois débité à l'ajout</span></div><div className="form-fields-grid"><div><label>Client *</label><select required value={routerClientId} onChange={e=>{setRouterClientId(e.target.value);setRouterSiteId("");}}><option value="">Sélectionner</option>{clients.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></div><div><label>Site *</label><select required value={routerSiteId} onChange={e=>setRouterSiteId(e.target.value)}><option value="">Sélectionner</option>{selectedRouterSites.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></div><div><label>Nom du routeur *</label><input required value={routerName} onChange={e=>setRouterName(e.target.value)} placeholder="Ex. MikroTik principal"/></div><div><label>Modèle</label><input value={routerModel} onChange={e=>setRouterModel(e.target.value)} placeholder="Ex. hAP ax3 / RB5009"/></div><div className="form-wide"><label>Portefeuille à débiter *</label><select required value={payerWalletId} onChange={e=>setPayerWalletId(e.target.value)}><option value="">Choisir le payeur</option>{wallets.map(w=><option key={w.id} value={w.id}>{walletLabel(w)} · {w.balance_credits.toLocaleString("fr-FR")} crédits</option>)}</select></div></div><div className="billing-note"><CircleDollarSign size={16}/><span>Tarif mensuel : {monthlyCredits.toLocaleString("fr-FR")} crédits{gnfPerCredit !== null ? `, soit ${(monthlyCredits * gnfPerCredit).toLocaleString("fr-FR")} GNF` : " · taux GNF/crédit à configurer"}. Le débit est effectué à l'ajout. Le tunnel VPN reste indépendant et sera activé ensuite par script WinBox.</span></div><button className="form-submit" disabled={busy || !clients.length || !sites.length || !wallets.length}><Plus size={15}/> Enregistrer et facturer le premier mois</button></form>}
-      <div className="data-panel"><div className="data-panel-head"><h2>Parc de routeurs</h2><span>{routers.length} routeur(s)</span></div>{routers.length ? routers.map(r=><div className="data-row router-data-row" key={r.id}><div className="data-avatar"><RouterIcon size={16}/></div><div><b>{r.display_name}</b><small>{clientLabel(r.client_id)} · {siteLabel(r.site_id)} · {r.model || "Modèle non précisé"}</small><div className="router-state"><span>Abonnement : {r.subscription_status}</span><span>Tunnel : {r.tunnel_status}</span><span>Hotspot : {r.hotspot_status}</span></div></div></div>) : <div className="empty-state">Aucun routeur enregistré.</div>}</div>
+      <div className="data-panel"><div className="data-panel-head"><h2>Parc de routeurs</h2><span>{routers.length} routeur(s)</span></div>{routers.length ? routers.map(r=><div className="data-row router-data-row" key={r.id}><div className="data-avatar"><RouterIcon size={16}/></div><div><b>{r.display_name}</b><small>{clientLabel(r.client_id)} · {siteLabel(r.site_id)} · {r.model || "Modèle non précisé"}</small><div className="router-state"><span>Abonnement : {r.subscription_status}</span><span>Tunnel : {r.tunnel_status}</span><span>Hotspot : {r.hotspot_status}</span></div>{canManage && <button className="secondary-button tunnel-request-button" onClick={() => void requestTunnel(r.id)} disabled={Boolean(tunnelActionId)}><Cable size={14}/>{tunnelActionId === r.id ? "Demande en cours…" : "Demander le tunnel VPN"}</button>}</div></div>) : <div className="empty-state">Aucun routeur enregistré.</div>}</div>
     </section>;
   }
 
