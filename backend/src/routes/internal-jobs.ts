@@ -2,9 +2,68 @@ import { Router } from "express";
 import { timingSafeEqual } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
 import { decryptDeliveryToken } from "../services/ticket-delivery.js";
+import { executeRouterOsRead } from "../services/routeros-gateway.js";
 import { NotificationDeliveryError, sendTicketDeliveryNotification } from "../services/notification-transport.js";
 
 const router = Router();
+
+router.post("/hotspot-snapshots/run", async (req, res) => {
+  const expected = process.env.SCHEDULER_SECRET ?? "";
+  const supplied = req.header("x-sib-job-secret") ?? "";
+  const expectedBytes = Buffer.from(expected);
+  const suppliedBytes = Buffer.from(supplied);
+  if (expectedBytes.length < 32 || suppliedBytes.length !== expectedBytes.length
+      || !timingSafeEqual(suppliedBytes, expectedBytes)) {
+    return void res.status(401).json({ error: "INVALID_JOB_CREDENTIAL" });
+  }
+
+  const url = process.env.SUPABASE_URL;
+  const secretKey = process.env.SUPABASE_SECRET_KEY;
+  if (!url || !secretKey) return void res.status(503).json({ error: "HOTSPOT_WORKER_NOT_CONFIGURED" });
+
+  const admin = createClient(url, secretKey, {
+    auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false },
+  });
+  const { data: routers, error } = await admin
+    .from("routers")
+    .select("id, organization_id")
+    .eq("tunnel_status", "connected")
+    .limit(50);
+  if (error || !routers) return void res.status(500).json({ error: "HOTSPOT_ROUTER_LOOKUP_FAILED" });
+
+  const summary = { eligible: routers.length, sampled: 0, skipped: 0, failed: 0 };
+  for (const routerRecord of routers as Array<{ id: string; organization_id: string }>) {
+    try {
+      const result = await executeRouterOsRead(routerRecord.id, "hotspot.overview");
+      const data = result.data ?? {};
+      const sessions = Array.isArray(data.activeSessions) ? data.activeSessions as Array<{
+        bytesIn?: string | number | null; bytesOut?: string | number | null
+      }> : [];
+      const asBytes = (value: string | number | null | undefined) => {
+        try { const amount = BigInt(value ?? 0); return amount >= 0n ? amount : 0n; }
+        catch { return 0n; }
+      };
+      const bytesIn = sessions.reduce((sum, item) => sum + asBytes(item.bytesIn), 0n);
+      const bytesOut = sessions.reduce((sum, item) => sum + asBytes(item.bytesOut), 0n);
+      const { error: insertError } = await admin.from("router_hotspot_snapshots").insert({
+        organization_id: routerRecord.organization_id,
+        router_id: routerRecord.id,
+        active_sessions: sessions.length,
+        hotspot_users: Array.isArray(data.users) ? data.users.length : 0,
+        hotspot_profiles: Array.isArray(data.profiles) ? data.profiles.length : 0,
+        bytes_in: bytesIn.toString(),
+        bytes_out: bytesOut.toString(),
+      });
+      if (insertError) {
+        if (insertError.code === "23505") summary.skipped += 1;
+        else summary.failed += 1;
+      } else summary.sampled += 1;
+    } catch {
+      summary.failed += 1;
+    }
+  }
+  return void res.status(200).json({ ok: true, summary });
+});
 
 router.post("/renewals/run", async (req, res) => {
   const expected = process.env.SCHEDULER_SECRET ?? "";
