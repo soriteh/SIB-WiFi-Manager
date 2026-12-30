@@ -1,5 +1,17 @@
 # Provisionnement des pairs WireGuard SIB
 
+## Demande de provisionnement depuis l'API SIB
+
+Après réservation d'une adresse, un membre autorisé peut créer une demande de provisionnement :
+
+`POST /api/v1/routers/:routerId/tunnel/provision`
+
+La fonction SQL `request_router_tunnel_provisioning(uuid)` vérifie l'identité, l'appartenance à l'organisation, le rôle technicien/administrateur et l'existence d'une réservation active. Elle crée une demande en état `queued`, ou renvoie la demande déjà ouverte pour ce routeur. Une contrainte unique empêche plusieurs demandes ouvertes simultanées.
+
+La réponse HTTP 202 signifie uniquement que la demande est enregistrée. Elle ne signifie pas que le pair WireGuard a été créé ni que le routeur est connecté. Aucun worker privé ne consomme encore cette file, et aucune clé privée n'est générée par cette route.
+
+États prévus : `queued`, `processing`, `peer_created`, `connected`, `failed`, `cancelled`. La prochaine brique d'infrastructure devra consommer la file avec une identité de service restreinte, verrouiller atomiquement les demandes, limiter les tentatives et journaliser uniquement des codes d'erreur non sensibles.
+
 ## Réservation d'adresse dans SIB
 
 La migration `supabase/migrations/0019_reserve_router_wireguard_addresses.sql` crée un registre privé des adresses VPN et la fonction `reserve_router_tunnel_address(uuid)`. L'API expose cette réservation via :
