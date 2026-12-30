@@ -44,7 +44,8 @@ export default function ManagementPage({ section }: { section: string }) {
   const [routerModel, setRouterModel] = useState("");
   const [payerWalletId, setPayerWalletId] = useState("");
   const [monthlyCredits, setMonthlyCredits] = useState(1000);
-  const [gnfPerCredit, setGnfPerCredit] = useState<number | null>(null);\n  const [tunnelActionId, setTunnelActionId] = useState("");
+  const [gnfPerCredit, setGnfPerCredit] = useState<number | null>(null);
+  const [tunnelActionId, setTunnelActionId] = useState("");
 
   const role = memberships.find(m => m.organization_id === organizationId)?.role ?? "";
   const canManage = role === "technician" || role === "super_admin" || role === "organization_admin";
