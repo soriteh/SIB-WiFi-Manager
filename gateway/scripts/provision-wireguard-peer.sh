@@ -26,8 +26,10 @@ try:
     address = ipaddress.ip_address(sys.argv[1])
 except ValueError:
     raise SystemExit("Invalid IPv4 address")
-if address.version != 4 or not address.is_private:
-    raise SystemExit("A private IPv4 address is required")
+if address.version != 4 or address not in ipaddress.ip_network("10.80.0.0/24"):
+    raise SystemExit("Address must be inside the SIB WireGuard pool 10.80.0.0/24")
+if address in (ipaddress.ip_address("10.80.0.0"), ipaddress.ip_address("10.80.0.1"), ipaddress.ip_address("10.80.0.255")):
+    raise SystemExit("Address is reserved for the network, gateway, or broadcast")
 if str(address) != sys.argv[1]:
     raise SystemExit("Use canonical IPv4 notation")
 PY
@@ -43,6 +45,7 @@ PEER_FILE="$PEER_DIR/$SLUG.conf"
 
 [[ ! -e "$PRIVATE_FILE" && ! -e "$PUBLIC_FILE" && ! -e "$PEER_FILE" ]] || fail "Peer files already exist; refusing to overwrite"
 grep -qF "AllowedIPs = $IP/32" "$WG_CONFIG" && fail "VPN address already present in WireGuard config"
+wg show "$WG_INTERFACE" allowed-ips | grep -qE "(^|[[:space:],])$IP/32([[:space:],]|$)" && fail "VPN address already present on live WireGuard interface"
 ip -4 addr show dev "$WG_INTERFACE" >/dev/null 2>&1 || fail "WireGuard interface $WG_INTERFACE is not up"
 
 TMP_PRIVATE="$(mktemp "$KEY_DIR/.peer.XXXXXX")"
