@@ -156,3 +156,5 @@ body,.app-shell,.auth-screen,.claim-screen{background-color:#071426;background-i
 .tunnel-live-status b[data-state="processing"]:before,.tunnel-live-status b[data-state="queued"]:before{background:#ff9c45;animation:sib-pulse 1.5s infinite}
 .tunnel-live-status b[data-state="failed"]{color:#ff9d9d}
 .tunnel-live-status b[data-state="failed"]:before{background:#ff6868}
+
+.router-head-actions{display:flex;align-items:center;justify-content:flex-end;gap:10px;flex-wrap:wrap}.router-head-actions>span{font-size:9px;color:#8298b6}.tunnel-refresh-button{padding:7px 9px;font-size:9px}.tunnel-refresh-button:disabled{opacity:.6;cursor:wait}@media(max-width:620px){.router-head-actions{width:100%;justify-content:space-between}.data-panel-head:has(.router-head-actions){align-items:flex-start;flex-direction:column}}
