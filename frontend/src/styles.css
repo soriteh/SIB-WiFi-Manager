@@ -103,3 +103,11 @@
 button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid #65adf5;outline-offset:3px}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
 @media(max-width:760px){.app-shell:before{width:190px;height:190px;right:-70px;top:10%}.app-shell:after{width:150px;height:150px;left:-70px;bottom:12%}.nav-item:hover{transform:none}}
+
+.tunnel-request-button{margin-top:10px;width:max-content;max-width:100%;border-color:rgba(66,155,235,.28);background:rgba(0,87,185,.12);color:#9bcaff}
+.tunnel-request-button:hover:not(:disabled){background:rgba(0,87,185,.24);border-color:rgba(89,174,255,.5)}
+.tunnel-request-button:disabled{opacity:.55;cursor:wait}
+.router-data-row{align-items:flex-start}
+.router-data-row>.data-avatar{flex:none}
+.router-data-row>div:nth-child(2){min-width:0;flex:1}
+@media(max-width:760px){.tunnel-request-button{width:100%;justify-content:center}}
