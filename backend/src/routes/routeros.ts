@@ -125,6 +125,24 @@ router.post("/routers/:routerId/tunnel/provision", requireAuth, async (req, res)
   return void res.status(202).json({ request: data, execution: "QUEUED_FOR_PRIVATE_WORKER" });
 });
 
+router.get("/routers/:routerId/hotspot/history", requireAuth, async (req, res) => {
+  const parsed = paramsSchema.safeParse(req.params);
+  if (!parsed.success) return void res.status(400).json({ error: "INVALID_ROUTER_ID" });
+  const hours = Math.min(168, Math.max(1, Number(req.query.hours) || 24));
+  const since = new Date(Date.now() - hours * 60 * 60 * 1000).toISOString();
+  const { data, error } = await req.supabaseUserClient!.rpc("get_router_hotspot_history", {
+    p_router_id: parsed.data.routerId, p_since: since, p_limit: 500,
+  });
+  if (error) {
+    const message = error.message || "";
+    if (message.includes("ROUTER_NOT_FOUND_OR_NOT_ACCESSIBLE")) return void res.status(404).json({ error: "ROUTER_NOT_FOUND" });
+    if (message.includes("ORGANIZATION_ACCESS_REQUIRED")) return void res.status(403).json({ error: "ORGANIZATION_ACCESS_REQUIRED" });
+    if (message.includes("AUTHENTICATION_REQUIRED")) return void res.status(401).json({ error: "AUTHENTICATION_REQUIRED" });
+    return void res.status(500).json({ error: "HOTSPOT_HISTORY_LOOKUP_FAILED" });
+  }
+  return void res.json(data);
+});
+
 // Read-only operation. RLS first verifies that the caller can see this router.
 router.get("/routers/:routerId/hotspot/overview", requireAuth, async (req, res) => {
   const parsed = paramsSchema.safeParse(req.params);
@@ -156,7 +174,32 @@ router.get("/routers/:routerId/hotspot/overview", requireAuth, async (req, res) 
 
   try {
     const result = await executeRouterOsRead(parsed.data.routerId, "hotspot.overview");
-    return void res.json({ routerId: parsed.data.routerId, readOnly: true, data: result.data ?? {} });
+    const data = (result.data ?? {}) as {
+      profiles?: unknown[];
+      users?: unknown[];
+      activeSessions?: Array<{ bytesIn?: string | number | null; bytesOut?: string | number | null }>;
+    };
+    const sessions = Array.isArray(data.activeSessions) ? data.activeSessions : [];
+    const toBytes = (value: string | number | null | undefined) => {
+      try {
+        const parsedBytes = BigInt(value ?? 0);
+        return parsedBytes >= 0n ? parsedBytes : 0n;
+      } catch {
+        return 0n;
+      }
+    };
+    const bytesIn = sessions.reduce((sum, session) => sum + toBytes(session.bytesIn), 0n);
+    const bytesOut = sessions.reduce((sum, session) => sum + toBytes(session.bytesOut), 0n);
+    const { error: snapshotError } = await db.rpc("record_router_hotspot_snapshot", {
+      p_router_id: parsed.data.routerId,
+      p_active_sessions: sessions.length,
+      p_hotspot_users: Array.isArray(data.users) ? data.users.length : 0,
+      p_hotspot_profiles: Array.isArray(data.profiles) ? data.profiles.length : 0,
+      p_bytes_in: bytesIn.toString(),
+      p_bytes_out: bytesOut.toString(),
+    });
+    if (snapshotError) console.warn("HOTSPOT_SNAPSHOT_WRITE_FAILED", snapshotError.code ?? "UNKNOWN");
+    return void res.json({ routerId: parsed.data.routerId, readOnly: true, data });
   } catch (cause) {
     const code = cause instanceof Error ? cause.message : "ROUTEROS_GATEWAY_REQUEST_FAILED";
     const status = code === "ROUTEROS_GATEWAY_NOT_CONFIGURED" ? 503 : code === "ROUTEROS_GATEWAY_ROUTER_UNAVAILABLE" ? 404 : 502;
