@@ -47,6 +47,22 @@ router.get("/routers/:routerId/connection-status", requireAuth, async (req, res)
   });
 });
 
+router.get("/routers/:routerId/tunnel/provisioning-status", requireAuth, async (req, res) => {
+  const parsed = paramsSchema.safeParse(req.params);
+  if (!parsed.success) return void res.status(400).json({ error: "INVALID_ROUTER_ID" });
+  const { data, error } = await req.supabaseUserClient!.rpc("get_router_tunnel_provisioning_status", {
+    p_router_id: parsed.data.routerId,
+  });
+  if (error) {
+    const message = error.message || "";
+    if (message.includes("ROUTER_NOT_FOUND_OR_NOT_ACCESSIBLE")) return void res.status(404).json({ error: "ROUTER_NOT_FOUND" });
+    if (message.includes("ORGANIZATION_ACCESS_REQUIRED")) return void res.status(403).json({ error: "ORGANIZATION_ACCESS_REQUIRED" });
+    if (message.includes("AUTHENTICATION_REQUIRED")) return void res.status(401).json({ error: "AUTHENTICATION_REQUIRED" });
+    return void res.status(500).json({ error: "TUNNEL_STATUS_LOOKUP_FAILED" });
+  }
+  return void res.json(data);
+});
+
 // Reserve a tenant-scoped WireGuard address. This does not create keys or
 // configure a peer; the SECURITY DEFINER RPC enforces organization role checks.
 router.post("/routers/:routerId/tunnel/reserve-address", requireAuth, async (req, res) => {
