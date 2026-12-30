@@ -7,7 +7,8 @@ type TeamMember = { organization_id: string; user_id: string; role: string; is_a
 type Client = { id: string; name: string; phone: string | null; email: string | null; address: string | null; status: string };
 type Site = { id: string; client_id: string; name: string; address: string | null; status: string };
 type RouterRow = { id: string; client_id: string; site_id: string; display_name: string; model: string | null; subscription_status: string; tunnel_status: string; hotspot_status: string };
-type Wallet = { id: string; owner_user_id: string | null; owner_client_id: string | null; balance_credits: number };\ntype TunnelStatus = { allocation?: { vpnAddress?: string; status?: string } | null; request?: { id?: string; status?: string; attemptCount?: number; lastErrorCode?: string | null; updatedAt?: string } | null };
+type Wallet = { id: string; owner_user_id: string | null; owner_client_id: string | null; balance_credits: number };
+type TunnelStatus = { allocation?: { vpnAddress?: string; status?: string } | null; request?: { id?: string; status?: string; attemptCount?: number; lastErrorCode?: string | null; updatedAt?: string } | null };
 
 export default function ManagementPage({ section }: { section: string }) {
   const db = supabase;
@@ -45,7 +46,9 @@ export default function ManagementPage({ section }: { section: string }) {
   const [payerWalletId, setPayerWalletId] = useState("");
   const [monthlyCredits, setMonthlyCredits] = useState(1000);
   const [gnfPerCredit, setGnfPerCredit] = useState<number | null>(null);
-  const [tunnelActionId, setTunnelActionId] = useState("");\n  const [tunnelStatuses, setTunnelStatuses] = useState<Record<string, TunnelStatus>>({});\n  const [tunnelStatusLoading, setTunnelStatusLoading] = useState(false);
+  const [tunnelActionId, setTunnelActionId] = useState("");
+  const [tunnelStatuses, setTunnelStatuses] = useState<Record<string, TunnelStatus>>({});
+  const [tunnelStatusLoading, setTunnelStatusLoading] = useState(false);
 
   const role = memberships.find(m => m.organization_id === organizationId)?.role ?? "";
   const canManage = role === "technician" || role === "super_admin" || role === "organization_admin";
