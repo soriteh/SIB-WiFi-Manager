@@ -78,6 +78,37 @@ router.post("/routers/:routerId/tunnel/reserve-address", requireAuth, async (req
   return void res.status(200).json({ allocation: data });
 });
 
+// Queue provisioning after an address has been reserved. This endpoint does
+// not expose private keys or execute host commands.
+router.post("/routers/:routerId/tunnel/provision", requireAuth, async (req, res) => {
+  const parsed = paramsSchema.safeParse(req.params);
+  if (!parsed.success) return void res.status(400).json({ error: "INVALID_ROUTER_ID" });
+
+  const db = req.supabaseUserClient!;
+  const { data, error } = await db.rpc("request_router_tunnel_provisioning", {
+    p_router_id: parsed.data.routerId,
+  });
+
+  if (error) {
+    const message = error.message || "";
+    if (message.includes("ROUTER_NOT_FOUND_OR_NOT_ACCESSIBLE")) {
+      return void res.status(404).json({ error: "ROUTER_NOT_FOUND" });
+    }
+    if (message.includes("INSUFFICIENT_ORGANIZATION_ROLE")) {
+      return void res.status(403).json({ error: "INSUFFICIENT_ORGANIZATION_ROLE" });
+    }
+    if (message.includes("ACTIVE_TUNNEL_ADDRESS_RESERVATION_REQUIRED")) {
+      return void res.status(409).json({ error: "TUNNEL_ADDRESS_RESERVATION_REQUIRED" });
+    }
+    if (message.includes("AUTHENTICATION_REQUIRED")) {
+      return void res.status(401).json({ error: "AUTHENTICATION_REQUIRED" });
+    }
+    return void res.status(500).json({ error: "TUNNEL_PROVISION_REQUEST_FAILED" });
+  }
+
+  return void res.status(202).json({ request: data, execution: "QUEUED_FOR_PRIVATE_WORKER" });
+});
+
 // Read-only operation. RLS first verifies that the caller can see this router.
 router.get("/routers/:routerId/hotspot/overview", requireAuth, async (req, res) => {
   const parsed = paramsSchema.safeParse(req.params);
