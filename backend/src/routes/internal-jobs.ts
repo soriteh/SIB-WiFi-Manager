@@ -34,6 +34,11 @@ router.post("/hotspot-snapshots/run", async (req, res) => {
   const summary = { eligible: routers.length, sampled: 0, skipped: 0, failed: 0 };
   for (const routerRecord of routers as Array<{ id: string; organization_id: string }>) {
     try {
+      const { data: latest } = await admin.from("router_hotspot_snapshots").select("sampled_at").eq("router_id", routerRecord.id).order("sampled_at", { ascending: false }).limit(1).maybeSingle();
+      if (latest?.sampled_at && new Date(latest.sampled_at).getTime() > Date.now() - 4 * 60 * 1000) {
+        summary.skipped += 1;
+        continue;
+      }
       const result = await executeRouterOsRead(routerRecord.id, "hotspot.overview");
       const data = result.data ?? {};
       const sessions = Array.isArray(data.activeSessions) ? data.activeSessions as Array<{
