@@ -111,3 +111,37 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 .router-data-row>.data-avatar{flex:none}
 .router-data-row>div:nth-child(2){min-width:0;flex:1}
 @media(max-width:760px){.tunnel-request-button{width:100%;justify-content:center}}
+
+
+/* SIB premium ambient background — solid navy, no gradient backdrop. */
+body,.app-shell,.auth-screen,.claim-screen{background-color:#071426;background-image:none}
+.auth-screen,.claim-screen{background:#071426}
+.app-shell:before,.app-shell:after{
+  content:"";position:fixed;z-index:-1;pointer-events:none;border-radius:50%;
+  filter:none;opacity:1;animation:sib-ambient-drift 24s ease-in-out infinite;
+}
+.app-shell:before{
+  width:420px;height:420px;right:-150px;top:8%;
+  border:1px solid rgba(58,139,220,.10);
+  box-shadow:0 0 0 34px rgba(58,139,220,.018),0 0 0 68px rgba(58,139,220,.012);
+  background:transparent;
+}
+.app-shell:after{
+  width:260px;height:260px;left:18%;bottom:-150px;
+  border:1px solid rgba(255,120,0,.09);
+  box-shadow:0 0 0 28px rgba(255,120,0,.014),0 0 0 56px rgba(255,120,0,.009);
+  background:transparent;animation-delay:-12s;
+}
+@keyframes sib-ambient-drift{
+  0%,100%{transform:translate3d(0,0,0) rotate(0deg);opacity:.62}
+  50%{transform:translate3d(-18px,20px,0) rotate(12deg);opacity:1}
+}
+/* Replace gradient-filled surfaces with clean, layered solid colors. */
+.stat-card,.panel,.management-card,.data-panel,.auth-card,.claim-card,.ai-choice{
+  background-color:#0c1d35;background-image:none;
+}
+.support-card{background:#0d213b}
+.nav-item.active{background:rgba(0,87,185,.20)}
+@media(prefers-reduced-motion:reduce){
+  .app-shell:before,.app-shell:after{animation:none!important}
+}
