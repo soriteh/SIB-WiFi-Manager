@@ -5,7 +5,7 @@ import { supabase } from "./lib/supabase";
 import {
   Activity, ArrowDownRight, ArrowUpRight, Bot, Building2, Cable,
   ChevronDown, CircleDollarSign, CreditCard, LayoutDashboard, LogOut, Menu,
-  Network, Router, Search, Settings2, ShieldCheck, Ticket, Users,
+  Network, RefreshCw, Router, Search, Settings2, ShieldCheck, Ticket, Users,
   Wifi, Wrench, X
 } from "lucide-react";
 
@@ -43,6 +43,9 @@ function App() {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [search, setSearch] = useState("");
   const [metrics, setMetrics] = useState(["—", "—", "—", "—"]);
+  const [dataConnection, setDataConnection] = useState<"checking" | "online" | "offline" | "unconfigured">("checking");
+  const [metricsError, setMetricsError] = useState("");
+  const [metricsRefresh, setMetricsRefresh] = useState(0);
   const [accountName, setAccountName] = useState("Compte connecté");
   const [accountEmail, setAccountEmail] = useState("");
   const [accountRole, setAccountRole] = useState<AccountRole>("unknown");
@@ -92,26 +95,48 @@ function App() {
   }
 
   useEffect(() => {
-    if (!supabase || accountRole === "platform_admin") return;
+    if (!supabase) {
+      setDataConnection("unconfigured");
+      setMetrics(["—", "—", "—", "—"]);
+      setMetricsError("Configuration Supabase absente. Vérifiez VITE_SUPABASE_URL et VITE_SUPABASE_ANON_KEY.");
+      return;
+    }
+    if (accountRole === "platform_admin") {
+      setDataConnection("online");
+      setMetricsError("");
+      return;
+    }
     let cancelled = false;
     async function loadMetrics() {
-      const [routerResult, tunnelResult, walletResult] = await Promise.all([
-        supabase!.from("routers").select("id", { count: "exact", head: true }),
-        supabase!.from("routers").select("id", { count: "exact", head: true }).eq("tunnel_status", "connected"),
-        supabase!.from("credit_wallets").select("balance_credits"),
-      ]);
-      if (cancelled) return;
-      const credits = (walletResult.data ?? []).reduce((sum, wallet) => sum + Number(wallet.balance_credits ?? 0), 0);
-      setMetrics([
-        routerResult.error ? "—" : String(routerResult.count ?? 0),
-        tunnelResult.error ? "—" : String(tunnelResult.count ?? 0),
-        "—",
-        walletResult.error ? "—" : credits.toLocaleString("fr-FR"),
-      ]);
+      setDataConnection("checking");
+      setMetricsError("");
+      try {
+        const [routerResult, tunnelResult, walletResult] = await Promise.all([
+          supabase!.from("routers").select("id", { count: "exact", head: true }),
+          supabase!.from("routers").select("id", { count: "exact", head: true }).eq("tunnel_status", "connected"),
+          supabase!.from("credit_wallets").select("balance_credits"),
+        ]);
+        if (cancelled) return;
+        const failures = [routerResult.error, tunnelResult.error, walletResult.error].filter(Boolean);
+        setDataConnection(failures.length ? "offline" : "online");
+        setMetricsError(failures.map(error => error?.message || "Erreur Supabase").join(" · "));
+        const credits = (walletResult.data ?? []).reduce((sum, wallet) => sum + Number(wallet.balance_credits ?? 0), 0);
+        setMetrics([
+          routerResult.error ? "Indisponible" : String(routerResult.count ?? 0),
+          tunnelResult.error ? "Indisponible" : String(tunnelResult.count ?? 0),
+          "Non disponible",
+          walletResult.error ? "Indisponible" : credits.toLocaleString("fr-FR"),
+        ]);
+      } catch (cause) {
+        if (cancelled) return;
+        setDataConnection("offline");
+        setMetrics(["Indisponible", "Indisponible", "Non disponible", "Indisponible"]);
+        setMetricsError(cause instanceof Error ? cause.message : "Impossible de joindre Supabase.");
+      }
     }
     void loadMetrics();
     return () => { cancelled = true; };
-  }, [accountRole]);
+  }, [accountRole, metricsRefresh]);
 
   const stats = statDefinitions.map((item, index) => ({ ...item, value: metrics[index] }));
 
@@ -145,7 +170,7 @@ function App() {
       <main className={`main ${sidebarCollapsed ? "main-expanded" : ""}`}>
         <header className="topbar">
           <div className="top-left"><button className="menu-toggle" onClick={() => setSidebarOpen(true)} aria-label="Ouvrir le menu"><Menu/></button><div className="breadcrumb">SIB WiFi Manager <span>/</span> <b>{active}</b></div></div>
-          <div className="top-actions"><label className="search"><Search size={16}/><input value={search} onChange={e => setSearch(e.target.value)} placeholder="Rechercher..."/></label><span className="top-status"><i/> Système initialisé</span><div className="avatar">SC</div></div>
+          <div className="top-actions"><label className="search"><Search size={16}/><input value={search} onChange={e => setSearch(e.target.value)} placeholder="Rechercher..."/></label><span className={"top-status connection-" + dataConnection} title={metricsError || "État de la connexion aux données"}><i/> {dataConnection === "checking" ? "Vérification…" : dataConnection === "online" ? "Services accessibles" : dataConnection === "unconfigured" ? "Configuration requise" : "Connexion indisponible"}</span><div className="avatar">SC</div></div>
         </header>
 
         <div className="content">
@@ -159,7 +184,7 @@ function App() {
           </section> : active === "Vue générale" ? <>
           <div className="page-heading"><div><div className="eyebrow">"ESPACE CLIENT"</div><h1>{active}</h1><p>"Supervision de l'infrastructure Wi-Fi de votre organisation."</p></div><button className="primary-button" onClick={() => setActive("Installation IA")}><Bot size={17}/> Nouvelle installation IA</button></div>
 
-          <div className="notice"><div className="notice-icon"><Activity size={18}/></div><div><b>Socle opérationnel en cours de construction</b><p>Les écrans clients, sites et routeurs sont prêts à interroger Supabase. Les migrations doivent être appliquées sur le projet dédié avant utilisation.</p></div></div>
+          <div className={"notice " + (dataConnection === "offline" || dataConnection === "unconfigured" ? "notice-error" : "")}><div className="notice-icon"><Activity size={18}/></div><div><b>{dataConnection === "online" ? "Connexion aux données établie" : dataConnection === "checking" ? "Vérification de la connexion…" : dataConnection === "unconfigured" ? "Configuration Supabase requise" : "Connexion aux données interrompue"}</b><p>{dataConnection === "online" ? "Les services Supabase répondent. Les indicateurs sont actualisés à partir de votre espace." : dataConnection === "checking" ? "Vérification de l’accès aux routeurs, tunnels et crédits." : metricsError || "Vérifiez la connexion réseau et la configuration de l’application."}</p>{dataConnection !== "online" && <button className="secondary-button" onClick={() => setMetricsRefresh(value => value + 1)}><RefreshCw size={14}/> Réessayer</button>}</div></div>
 
           <section className="stats-grid">
             {stats.map(({ label, value, note, icon: Icon, tone }) => <article className="stat-card" key={label}><div className={`stat-icon ${tone}`}><Icon size={19}/></div><div className="stat-label">{label}</div><div className="stat-value">{value}</div><div className="stat-note">{note}</div></article>)}
