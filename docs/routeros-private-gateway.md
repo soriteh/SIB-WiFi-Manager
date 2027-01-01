@@ -51,7 +51,7 @@ Ne jamais renvoyer les mots de passe, secrets PPP, clés privées WireGuard ou c
 
 - Timeout API : 8 secondes.
 - Liste blanche d'opérations côté passerelle.
-- Cette première version n'autorise que la lecture `hotspot.overview`.
+- Les opérations autorisées sont `hotspot.overview` et `system.identity` en lecture seule.
 - Aucune commande d'écriture, suppression, redémarrage ou modification de configuration.
 - Journaliser l'utilisateur SIB, l'organisation, le routeur, l'opération, le résultat et la durée, sans secrets.
 - Appliquer des limites de débit par organisation et routeur.
