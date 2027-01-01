@@ -93,7 +93,8 @@ export default function ManagementPage({ section }: { section: string }) {
   const [networkRateHistory,setNetworkRateHistory]=useState<Record<string,Record<string,RouterInterfaceRate[]>>>({});
   const [hotspotLoadingId, setHotspotLoadingId] = useState("");
   const [hotspotErrors, setHotspotErrors] = useState<Record<string, string>>({});
-  const [hotspotUpdatedAt, setHotspotUpdatedAt] = useState<Record<string, number>>({});\n  const [hotspotSessionSearch,setHotspotSessionSearch]=useState<Record<string,string>>({});
+  const [hotspotUpdatedAt, setHotspotUpdatedAt] = useState<Record<string, number>>({});
+  const [hotspotSessionSearch,setHotspotSessionSearch]=useState<Record<string,string>>({});
   const [hotspotHistory, setHotspotHistory] = useState<Record<string, HotspotHistory>>({});
   const [hotspotHistoryErrors, setHotspotHistoryErrors] = useState<Record<string, string>>({});
   const [routerFilter, setRouterFilter] = useState<"all" | "connected" | "attention">("all");
@@ -526,7 +527,8 @@ export default function ManagementPage({ section }: { section: string }) {
     }));
     const columns=Object.keys(rows[0]??{routeur:"",client:"",site:"",modele:"",version_routeros:"",numero_serie:"",abonnement:"",vpn:"",hotspot:"",adresse_vpn:"",enregistre_le:""});
     const escape=(value:unknown)=>'"'+String(value??"").replaceAll('"','""')+'"';
-    const csv="\\uFEFF"+[columns.map(escape).join(";"),...rows.map(row=>columns.map(key=>escape((row as Record<string,unknown>)[key])).join(";"))].join("\\r\\n");
+    const csv="\\uFEFF"+[columns.map(escape).join(";"),...rows.map(row=>columns.map(key=>escape((row as Record<string,unknown>)[key])).join(";"))].join("\\r\
+");
     const blob=new Blob([csv],{type:"text/csv;charset=utf-8;"});
     const url=URL.createObjectURL(blob);
     const link=document.createElement("a");
