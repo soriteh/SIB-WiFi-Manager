@@ -264,3 +264,32 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
 .network-alert-comment small{font-size:8px;color:#7892b1}
 .network-alert-comment span{font-size:9px;color:#b7c9df;white-space:pre-wrap;overflow-wrap:anywhere}
 @media(max-width:560px){.network-alert-actions{padding-left:0}.network-alert-actions>div button{flex:1 1 auto}}
+
+.maintenance-form{margin-bottom:16px}
+.maintenance-form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:14px 0}
+.maintenance-form-grid label{display:grid;gap:6px;color:#91a8c5;font-size:9px}
+.maintenance-form-grid input,.maintenance-form-grid select,.maintenance-form-grid textarea,.maintenance-job-actions textarea{width:100%;min-width:0;border:1px solid rgba(113,150,190,.2);border-radius:8px;background:#08182a;color:#dce9f8;padding:10px;font:inherit;font-size:10px;outline:none}
+.maintenance-form-grid input:focus,.maintenance-form-grid select:focus,.maintenance-form-grid textarea:focus,.maintenance-job-actions textarea:focus{border-color:rgba(66,151,235,.65);box-shadow:0 0 0 3px rgba(66,151,235,.08)}
+.maintenance-description{grid-column:1/-1}
+.maintenance-job{padding:14px 0;border-top:1px solid rgba(154,177,207,.1);animation:maintenance-enter .35s ease both}
+.maintenance-job-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.maintenance-job-head>div{display:grid;gap:5px;min-width:0}
+.maintenance-job-head b{font-size:11px;color:#e1ecfa}
+.maintenance-job-head small,.maintenance-job-meta small{font-size:8px;color:#8198b7}
+.maintenance-priority,.maintenance-status{padding:5px 8px;border-radius:6px;font-size:8px;white-space:nowrap;border:1px solid rgba(130,160,195,.18);background:rgba(120,150,190,.06);color:#a9bfd8}
+.maintenance-priority.high{color:#ffc18d;border-color:rgba(255,155,69,.22);background:rgba(255,155,69,.07)}
+.maintenance-priority.critical{color:#ff9292;border-color:rgba(242,92,92,.24);background:rgba(242,92,92,.08)}
+.maintenance-job>p{font-size:9px;line-height:1.6;color:#9bb0ca;margin:8px 0}
+.maintenance-job-meta{display:flex;align-items:center;gap:9px;margin:9px 0}
+.maintenance-status.in_progress{color:#8cc6ff;border-color:rgba(75,155,235,.22)}
+.maintenance-status.completed{color:#8bd9b6;border-color:rgba(40,197,139,.22)}
+.maintenance-status.cancelled{color:#a1aabd}
+.maintenance-job-actions{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-top:10px}
+.maintenance-job-actions textarea{flex:1 1 220px;min-height:42px;resize:vertical}
+.maintenance-job-actions button{font-size:9px;padding:8px 11px}
+.maintenance-resolution{display:grid;gap:4px;padding:9px 11px;border-left:2px solid rgba(40,197,139,.45);background:rgba(40,197,139,.05);border-radius:0 7px 7px 0}
+.maintenance-resolution b{font-size:8px;color:#8bd9b6}
+.maintenance-resolution span{font-size:9px;color:#b7c9df;white-space:pre-wrap}
+@keyframes maintenance-enter{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
+@media(max-width:560px){.maintenance-form-grid{grid-template-columns:1fr}.maintenance-description{grid-column:auto}.maintenance-job-head{flex-wrap:wrap}}
+@media(prefers-reduced-motion:reduce){.maintenance-job{animation:none}}
