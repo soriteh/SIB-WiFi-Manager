@@ -15,6 +15,7 @@ type ConnectivityHistory = { events: Array<{ id: number; state: "connected" | "d
 type NetworkOverview = { totalRouters: number; connectedRouters: number; attentionRouters: number; recentEvents: Array<{ id: number; routerId: string; routerName: string; state: "connected" | "disconnected" | "unknown"; reasonCode?: string | null; occurredAt: string }> };
 type NetworkAvailability = { windowHours: number; routers: Array<{ routerId: string; routerName: string; availabilityPercent: number | null; connectedSeconds: number; disconnectedSeconds: number | null; monitoredSeconds: number; observations: number }> };
 type NetworkAlert = { id: number; routerId: string; routerName: string; type: string; severity: "warning" | "critical"; status: "open" | "resolved"; workflowStatus: "new" | "assigned" | "in_progress" | "resolved"; assignedTo?: string | null; resolutionNote?: string | null; comments?: Array<{id:number;authorUserId:string;body:string;createdAt:string}>; reasonCode?: string | null; openedAt: string; resolvedAt?: string | null };
+type MaintenanceJob = {id:number;routerId:string;routerName:string;title:string;description?:string|null;priority:"low"|"normal"|"high"|"critical";status:"scheduled"|"in_progress"|"completed"|"cancelled";scheduledAt:string;assignedTo?:string|null;resolutionNote?:string|null};
 const byteCount = (value: string | number | null | undefined): bigint => {
   try { const parsed = BigInt(value ?? 0); return parsed >= 0n ? parsed : 0n; }
   catch { return 0n; }
@@ -84,6 +85,16 @@ export default function ManagementPage({ section }: { section: string }) {
   const [networkAlertsError, setNetworkAlertsError] = useState("");
   const [alertNotes, setAlertNotes] = useState<Record<number,string>>({});
   const [alertActionId, setAlertActionId] = useState<number | null>(null);
+  const [maintenanceJobs,setMaintenanceJobs]=useState<MaintenanceJob[]>([]);
+  const [maintenanceTitle,setMaintenanceTitle]=useState("");
+  const [maintenanceRouterId,setMaintenanceRouterId]=useState("");
+  const [maintenanceDate,setMaintenanceDate]=useState("");
+  const [maintenancePriority,setMaintenancePriority]=useState<"low"|"normal"|"high"|"critical">("normal");
+  const [maintenanceDescription,setMaintenanceDescription]=useState("");
+  const [maintenanceNote,setMaintenanceNote]=useState<Record<number,string>>({});
+  const [maintenanceBusy,setMaintenanceBusy]=useState(false);
+  const [maintenanceError,setMaintenanceError]=useState("");
+  const [maintenanceSuccess,setMaintenanceSuccess]=useState("");
 
   useEffect(() => {
     if (section !== "Supervision réseau" || !db || !organizationId) return;
@@ -107,6 +118,53 @@ export default function ManagementPage({ section }: { section: string }) {
       .finally(() => { if (!cancelled) setNetworkOverviewLoading(false); });
     return () => { cancelled = true; };
   }, [section, organizationId, db]);
+
+  useEffect(()=>{
+    if(section!=="Maintenance"||!db||!organizationId)return;
+    let cancelled=false;
+    void db.rpc("get_org_router_maintenance",{p_organization_id:organizationId,p_limit:100})
+      .then(({data,error:loadError})=>{
+        if(cancelled)return;
+        if(loadError){setMaintenanceError("Impossible de charger le planning de maintenance.");return;}
+        setMaintenanceJobs((data as {jobs?:MaintenanceJob[]}|null)?.jobs??[]);
+      });
+    return ()=>{cancelled=true;};
+  },[section,organizationId,db]);
+
+  async function refreshMaintenance(){
+    if(!db||!organizationId)return;
+    const {data,error:loadError}=await db.rpc("get_org_router_maintenance",{p_organization_id:organizationId,p_limit:100});
+    if(loadError)throw loadError;
+    setMaintenanceJobs((data as {jobs?:MaintenanceJob[]}|null)?.jobs??[]);
+  }
+  async function createMaintenance(event:FormEvent<HTMLFormElement>){
+    event.preventDefault();
+    if(!db||!organizationId||maintenanceBusy)return;
+    setMaintenanceBusy(true);setMaintenanceError("");setMaintenanceSuccess("");
+    try{
+      const {error:createError}=await db.rpc("create_router_maintenance",{
+        p_organization_id:organizationId,p_router_id:maintenanceRouterId,p_title:maintenanceTitle.trim(),
+        p_description:maintenanceDescription.trim()||null,p_priority:maintenancePriority,
+        p_scheduled_at:new Date(maintenanceDate).toISOString(),p_assigned_to:null
+      });
+      if(createError)throw createError;
+      setMaintenanceTitle("");setMaintenanceDescription("");setMaintenanceDate("");
+      await refreshMaintenance();setMaintenanceSuccess("Maintenance planifiée.");
+    }catch(cause){setMaintenanceError(cause instanceof Error?cause.message:"Création impossible. Vérifiez les champs.");}
+    finally{setMaintenanceBusy(false);}
+  }
+  async function updateMaintenance(jobId:number,action:"start"|"complete"|"cancel"){
+    if(!db||!organizationId||maintenanceBusy)return;
+    const note=(maintenanceNote[jobId]??"").trim();
+    if(action==="complete"&&note.length<3){setMaintenanceError("Ajoutez une note de résolution (3 caractères minimum).");return;}
+    setMaintenanceBusy(true);setMaintenanceError("");setMaintenanceSuccess("");
+    try{
+      const {error:updateError}=await db.rpc("update_router_maintenance",{p_organization_id:organizationId,p_job_id:jobId,p_action:action,p_note:note||null});
+      if(updateError)throw updateError;
+      await refreshMaintenance();setMaintenanceSuccess(action==="start"?"Intervention démarrée.":action==="complete"?"Maintenance clôturée.":"Maintenance annulée.");
+    }catch(cause){setMaintenanceError(cause instanceof Error?cause.message:"Mise à jour impossible.");}
+    finally{setMaintenanceBusy(false);}
+  }
 
   const role = memberships.find(m => m.organization_id === organizationId)?.role ?? "";
   const canManage = role === "technician" || role === "super_admin" || role === "organization_admin";
@@ -532,6 +590,40 @@ export default function ManagementPage({ section }: { section: string }) {
         {!networkOverviewLoading && overview?.recentEvents.length ? overview.recentEvents.map(event=><div className="data-row" key={event.id}><div className="data-avatar"><Activity size={15}/></div><div><b>{event.routerName}</b><small>{event.state === "connected" ? "Tunnel connecté" : event.state === "disconnected" ? "Tunnel déconnecté" : "État inconnu"} · {event.reasonCode ? event.reasonCode.replaceAll("_"," ") + " · " : ""}{new Date(event.occurredAt).toLocaleString("fr-FR")}</small></div><span className={"status-chip " + (event.state === "connected" ? "status-good" : "status-warning")}>{event.state === "connected" ? "Rétabli" : "Incident"}</span></div>) : !networkOverviewLoading && <div className="empty-state">Aucun incident enregistré pour le moment.</div>}
       </div>
       <div className="management-hint">Les incidents apparaissent au fil des exécutions du worker de supervision. Un relevé périodique actif est nécessaire pour détecter les changements d'état.</div>
+    </section>;
+  }
+
+  if(section==="Maintenance"){
+    const canEdit=["technician","super_admin","organization_admin"].includes(role);
+    const priorityLabel={low:"Faible",normal:"Normale",high:"Élevée",critical:"Critique"};
+    const statusLabel={scheduled:"Planifiée",in_progress:"En cours",completed:"Terminée",cancelled:"Annulée"};
+    return <section className="management-page">
+      <div className="page-heading"><div><div className="eyebrow">MAINTENANCE & EXPLOITATION</div><h1>Centre de maintenance</h1><p>Planifiez, suivez et clôturez les interventions sur vos routeurs.</p></div><button className="secondary-button" onClick={()=>void refreshMaintenance()}><RefreshCw size={15}/> Actualiser</button></div>
+      {maintenanceError&&<div className="management-alert error">{maintenanceError}</div>}{maintenanceSuccess&&<div className="management-alert success">{maintenanceSuccess}</div>}
+      {canEdit&&<form className="data-panel maintenance-form" onSubmit={createMaintenance}>
+        <div className="data-panel-head"><h2>Planifier une intervention</h2><span>{routers.length} routeur(s)</span></div>
+        <div className="maintenance-form-grid">
+          <label>Routeur<select required value={maintenanceRouterId} onChange={e=>setMaintenanceRouterId(e.target.value)}><option value="">Sélectionner un routeur</option>{routers.map(r=><option key={r.id} value={r.id}>{r.display_name}</option>)}</select></label>
+          <label>Intitulé<input required minLength={3} maxLength={120} value={maintenanceTitle} onChange={e=>setMaintenanceTitle(e.target.value)} placeholder="Ex. Vérification du réseau Wi-Fi"/></label>
+          <label>Date et heure<input required type="datetime-local" value={maintenanceDate} onChange={e=>setMaintenanceDate(e.target.value)} min={new Date().toISOString().slice(0,16)}/></label>
+          <label>Priorité<select value={maintenancePriority} onChange={e=>setMaintenancePriority(e.target.value as typeof maintenancePriority)}><option value="low">Faible</option><option value="normal">Normale</option><option value="high">Élevée</option><option value="critical">Critique</option></select></label>
+          <label className="maintenance-description">Description<textarea rows={2} maxLength={2000} value={maintenanceDescription} onChange={e=>setMaintenanceDescription(e.target.value)} placeholder="Travaux prévus, symptômes, pièces à vérifier…"/></label>
+        </div>
+        <button className="primary-button" type="submit" disabled={maintenanceBusy||!routers.length}><Plus size={15}/> {maintenanceBusy?"Enregistrement…":"Planifier la maintenance"}</button>
+      </form>}
+      <div className="data-panel"><div className="data-panel-head"><h2>Planning et historique</h2><span>{maintenanceJobs.length} intervention(s)</span></div>
+        {maintenanceJobs.length?maintenanceJobs.map(job=><article className="maintenance-job" key={job.id}>
+          <div className="maintenance-job-head"><div><b>{job.title}</b><small>{job.routerName} · {new Date(job.scheduledAt).toLocaleString("fr-FR")}</small></div><span className={"maintenance-priority "+job.priority}>{priorityLabel[job.priority]}</span></div>
+          {job.description&&<p>{job.description}</p>}
+          <div className="maintenance-job-meta"><span className={"maintenance-status "+job.status}>{statusLabel[job.status]}</span>{job.assignedTo&&<small>Technicien affecté</small>}</div>
+          {job.resolutionNote&&<div className="maintenance-resolution"><b>Compte rendu</b><span>{job.resolutionNote}</span></div>}
+          {canEdit&&job.status!=="completed"&&job.status!=="cancelled"&&<div className="maintenance-job-actions">
+            {job.status==="scheduled"&&<button className="secondary-button" disabled={maintenanceBusy} onClick={()=>void updateMaintenance(job.id,"start")}>Démarrer</button>}
+            {job.status==="in_progress"&&<><textarea rows={2} value={maintenanceNote[job.id]??""} onChange={e=>setMaintenanceNote(p=>({...p,[job.id]:e.target.value}))} placeholder="Compte rendu de l'intervention…"/><button className="primary-button" disabled={maintenanceBusy} onClick={()=>void updateMaintenance(job.id,"complete")}>Clôturer</button></>}
+            {["super_admin","organization_admin"].includes(role)&&<button className="secondary-button" disabled={maintenanceBusy} onClick={()=>void updateMaintenance(job.id,"cancel")}>Annuler</button>}
+          </div>}
+        </article>):<div className="empty-state">Aucune intervention planifiée. Créez votre première maintenance ci-dessus.</div>}
+      </div>
     </section>;
   }
 
