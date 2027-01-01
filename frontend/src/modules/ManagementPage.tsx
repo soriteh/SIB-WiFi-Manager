@@ -12,7 +12,8 @@ type Wallet = { id: string; owner_user_id: string | null; owner_client_id: strin
 type TunnelStatus = { allocation?: { vpnAddress?: string; status?: string } | null; request?: { id?: string; status?: string; attemptCount?: number; lastErrorCode?: string | null; updatedAt?: string } | null };
 type RouterDiagnostics = {identity?:string|null;boardName?:string|null;version?:string|null;architecture?:string|null;uptime?:string|null;cpuLoad?:string|null;freeMemory?:string|null;totalMemory?:string|null;serialNumber?:string|null};
 type RouterNetworkDiagnostics = {interfaces:Array<{name?:string|null;type?:string|null;running?:boolean;disabled?:boolean;mtu?:string|null;macAddress?:string|null;rxByte?:string|null;txByte?:string|null;rxPacket?:string|null;txPacket?:string|null}>;addresses:Array<{address?:string|null;interface?:string|null;network?:string|null}>;routes:Array<{dstAddress?:string|null;gateway?:string|null;distance?:string|null;routingTable?:string|null}>};
-type RouterInterfaceRate = {name:string;rxMbps:number;txMbps:number;sampledAt:number};\ntype RouterAlertSettings={disconnectWarningMinutes:number;disconnectCriticalMinutes:number;saturationWarningPercent:number;saturationCriticalPercent:number;lowAvailabilityPercent:number;enabled:boolean;isDefault?:boolean};
+type RouterInterfaceRate = {name:string;rxMbps:number;txMbps:number;sampledAt:number};
+type RouterAlertSettings={disconnectWarningMinutes:number;disconnectCriticalMinutes:number;saturationWarningPercent:number;saturationCriticalPercent:number;lowAvailabilityPercent:number;enabled:boolean;isDefault?:boolean};
 type HotspotOverview = { profiles: Array<{ name?: string | null; rateLimit?: string | null }>; users: Array<{ name?: string | null; disabled?: boolean }>; activeSessions: Array<{ user?: string | null; uptime?: string | null; bytesIn?: string | number | null; bytesOut?: string | number | null }> };
 type HotspotHistory = { samples: Array<{ sampledAt: string; activeSessions: number; users: number; profiles: number; bytesIn: string | number; bytesOut: string | number }> };
 type ConnectivityHistory = { events: Array<{ id: number; state: "connected" | "disconnected" | "unknown"; reasonCode?: string | null; occurredAt: string }> };
@@ -111,7 +112,10 @@ export default function ManagementPage({ section }: { section: string }) {
   const [networkAvailability, setNetworkAvailability] = useState<NetworkAvailability | null>(null);
   const [networkAlerts, setNetworkAlerts] = useState<NetworkAlert[]>([]);
   const [networkAlertFilter,setNetworkAlertFilter]=useState<"open"|"resolved"|"all">("open");
-  const [networkAlertsLoading,setNetworkAlertsLoading]=useState(false);\n  const [routerAlertSettings,setRouterAlertSettings]=useState<Record<string,RouterAlertSettings>>({});\n  const [routerAlertSettingsBusy,setRouterAlertSettingsBusy]=useState("");\n  const [routerAlertSettingsError,setRouterAlertSettingsError]=useState<Record<string,string>>({});
+  const [networkAlertsLoading,setNetworkAlertsLoading]=useState(false);
+  const [routerAlertSettings,setRouterAlertSettings]=useState<Record<string,RouterAlertSettings>>({});
+  const [routerAlertSettingsBusy,setRouterAlertSettingsBusy]=useState("");
+  const [routerAlertSettingsError,setRouterAlertSettingsError]=useState<Record<string,string>>({});
   const [networkAlertsError, setNetworkAlertsError] = useState("");
   const [alertNotes, setAlertNotes] = useState<Record<number,string>>({});
   const [alertActionId, setAlertActionId] = useState<number | null>(null);
@@ -500,7 +504,7 @@ export default function ManagementPage({ section }: { section: string }) {
     try{
       const {data,error}=await db.rpc("save_router_alert_settings",{p_organization_id:organizationId,p_router_id:routerId,p_disconnect_warning_minutes:value.disconnectWarningMinutes,p_disconnect_critical_minutes:value.disconnectCriticalMinutes,p_saturation_warning_percent:value.saturationWarningPercent,p_saturation_critical_percent:value.saturationCriticalPercent,p_low_availability_percent:value.lowAvailabilityPercent,p_enabled:value.enabled});
       if(error)throw error;
-      setRouterAlertSettings(previous=>({...previous,[routerId],...(data as RouterAlertSettings)}));
+      setRouterAlertSettings(previous=>({...previous,[routerId]:data as RouterAlertSettings}));
       setSuccess("Seuils d’alerte enregistrés.");
     }catch(cause){setRouterAlertSettingsError(previous=>({...previous,[routerId]:cause instanceof Error?cause.message:"Enregistrement des seuils impossible."}));}
     finally{setRouterAlertSettingsBusy("");}
