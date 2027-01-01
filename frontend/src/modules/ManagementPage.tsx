@@ -493,7 +493,7 @@ export default function ManagementPage({ section }: { section: string }) {
       if(sessionError||!token)throw new Error("Session expirée. Reconnectez-vous.");
       const apiBase=import.meta.env.VITE_API_BASE_URL?.trim();
       if(!apiBase)throw new Error("API non configurée.");
-      const response=await fetch(apiBase.replace(/\\/$/,"")+"/api/v1/routers/"+routerId+"/system/diagnostics",{headers:{Authorization:"Bearer "+token},signal:AbortSignal.timeout(10000)});
+      const response=await fetch(apiBase.replace(/\/$/,"")+"/api/v1/routers/"+routerId+"/system/diagnostics",{headers:{Authorization:"Bearer "+token},signal:AbortSignal.timeout(10000)});
       const payload=await response.json().catch(()=>({})) as {error?:string;diagnostics?:RouterDiagnostics};
       if(!response.ok){
         const messages:Record<string,string>={ROUTER_TUNNEL_NOT_CONNECTED:"Tunnel VPN non connecté.",ROUTEROS_GATEWAY_NOT_CONFIGURED:"Passerelle privée RouterOS non configurée.",ROUTEROS_GATEWAY_ROUTER_UNAVAILABLE:"Routeur absent de l’inventaire de la passerelle.",ROUTER_NOT_FOUND:"Routeur introuvable ou accès refusé."};
