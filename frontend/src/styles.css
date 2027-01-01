@@ -373,3 +373,9 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
 .router-network-rate{display:block;margin-top:3px;color:#7dd3fc!important;font-variant-numeric:tabular-nums}
 .router-network-diagnostics .router-network-interface{transition:background .2s ease,border-color .2s ease}
 .router-network-diagnostics .router-network-interface:hover{background:rgba(59,130,246,.06);border-color:rgba(96,165,250,.24)}
+
+.router-rate-history{display:grid;gap:4px;margin-top:5px}
+.router-rate-history>span{font-size:8px;color:#829bb8}
+.router-rate-history>div{height:32px;display:flex;align-items:flex-end;gap:3px;padding:3px 0}
+.router-rate-history i{display:block;flex:1;min-width:2px;border-radius:2px 2px 0 0;background:linear-gradient(180deg,#38bdf8,#2563eb);opacity:.8;transition:height .2s ease}
+@media(prefers-reduced-motion:reduce){.router-rate-history i{transition:none}}
