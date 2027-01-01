@@ -6,6 +6,19 @@ import { executeRouterOsRead } from "../services/routeros-gateway.js";
 const router = Router();
 const paramsSchema = z.object({ routerId: z.string().uuid() });
 
+router.get("/network/overview", requireAuth, async (req, res) => {
+  const requested = Number(req.query.limit) || 10;
+  const limit = Number.isInteger(requested) ? Math.min(50, Math.max(1, requested)) : 10;
+  const { data, error } = await req.supabaseUserClient!.rpc("get_organization_network_overview", { p_limit: limit });
+  if (error) {
+    const message = error.message || "";
+    if (message.includes("AUTHENTICATION_REQUIRED")) return void res.status(401).json({ error: "AUTHENTICATION_REQUIRED" });
+    if (message.includes("ORGANIZATION_ACCESS_REQUIRED")) return void res.status(403).json({ error: "ORGANIZATION_ACCESS_REQUIRED" });
+    return void res.status(500).json({ error: "NETWORK_OVERVIEW_FAILED" });
+  }
+  return void res.json(data);
+});
+
 router.get("/routers/:routerId/connection-status", requireAuth, async (req, res) => {
   const parsed = paramsSchema.safeParse(req.params);
   if (!parsed.success) return void res.status(400).json({ error: "INVALID_ROUTER_ID" });
