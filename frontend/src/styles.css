@@ -171,3 +171,12 @@ body,.app-shell,.auth-screen,.claim-screen{background-color:#071426;background-i
 .hotspot-history-chart i{display:block;width:min(100%,18px);min-height:3px;border-radius:4px 4px 1px 1px;background:linear-gradient(180deg,#55aaff,#1260a8);box-shadow:0 0 12px rgba(35,129,220,.15);transition:height .35s ease}
 .hotspot-history-chart small{font-size:8px;color:#7892b2;white-space:nowrap;transform:rotate(-35deg);transform-origin:top center}
 @media(max-width:520px){.hotspot-history-chart{gap:2px}.hotspot-history-chart small{font-size:7px}}
+
+.hotspot-history-error{display:block;margin:0 0 8px;color:#ffb3a8;font-size:9px;line-height:1.45}
+.hotspot-read-button{transition:transform .2s ease,border-color .2s ease,background .2s ease,box-shadow .2s ease}
+.hotspot-read-button:hover:not(:disabled){transform:translateY(-1px);box-shadow:0 5px 18px rgba(0,87,185,.16)}
+.hotspot-metrics>div{transition:transform .22s ease,border-color .22s ease,background .22s ease}
+.hotspot-metrics>div:hover{transform:translateY(-2px);border-color:rgba(77,163,255,.32);background:#0c2038}
+.hotspot-session-list>div:hover{background:rgba(72,132,196,.06)}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid #ff9a45;outline-offset:2px}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
