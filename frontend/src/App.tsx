@@ -9,14 +9,14 @@ import {
   Wifi, X
 } from "lucide-react";
 
-type Section = "Vue générale" | "Routeurs" | "Techniciens" | "Sites clients" | "Tickets" | "Crédits & abonnements" | "Installation IA" | "Paramètres" | "Console plateforme" | "Hotspot & Mikhmon";
+type Section = "Vue générale" | "Routeurs" | "Supervision réseau" | "Techniciens" | "Sites clients" | "Tickets" | "Crédits & abonnements" | "Installation IA" | "Paramètres" | "Console plateforme" | "Hotspot & Mikhmon";
 
 type AccountRole = "platform_admin" | "organization_admin" | "technician" | "client" | "reseller" | "unknown";
 
 const navGroups: { title: string; items: { label: Section; icon: typeof LayoutDashboard; tag?: string }[] }[] = [
   { title: "PILOTAGE", items: [{ label: "Vue générale", icon: LayoutDashboard }] },
   { title: "INFRASTRUCTURE", items: [
-    { label: "Routeurs", icon: Router },
+    { label: "Routeurs", icon: Router },\n    { label: "Supervision réseau", icon: Activity },
     { label: "Sites clients", icon: Building2 },
     { label: "Techniciens", icon: Users },
   ] },
