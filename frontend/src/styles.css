@@ -406,3 +406,13 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
 .router-resource-bars>b{font-size:9px;text-align:right;color:#cfe5fa;font-variant-numeric:tabular-nums}
 @media(max-width:560px){.router-resource-bars{grid-template-columns:1fr 2fr 40px}}
 @media(prefers-reduced-motion:reduce){.router-resource-bars>div>i{transition:none}}
+
+.hotspot-session-list-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px}
+.hotspot-session-list-head>label{display:flex;align-items:center;gap:6px;min-width:170px;padding:6px 8px;border:1px solid rgba(120,160,195,.18);border-radius:7px;color:#91a9c3}
+.hotspot-session-list-head input{width:100%;min-width:0;border:0;outline:0;background:transparent;color:#dcecff;font-size:9px}
+.hotspot-session-row{display:grid!important;grid-template-columns:minmax(0,1.5fr) minmax(70px,.8fr) minmax(65px,.7fr);align-items:center;gap:8px;padding:8px 0;border-top:1px solid rgba(120,160,195,.1)}
+.hotspot-session-row>span{display:grid;gap:3px;min-width:0}
+.hotspot-session-row b{font-size:10px;color:#d7e8fa;overflow-wrap:anywhere}
+.hotspot-session-row small{font-size:8px;color:#849db8}
+.hotspot-session-row>strong{text-align:right;font-size:9px;color:#a8d8ff;font-variant-numeric:tabular-nums}
+@media(max-width:560px){.hotspot-session-list-head{align-items:stretch;flex-direction:column}.hotspot-session-list-head>label{width:100%}.hotspot-session-row{grid-template-columns:minmax(0,1fr) auto}.hotspot-session-row>small{grid-column:1}.hotspot-session-row>strong{grid-column:2;grid-row:1/3}}
