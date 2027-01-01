@@ -55,7 +55,7 @@ router.post("/hotspot-snapshots/run", async (req, res) => {
       if (stateError) summary.failed += 1;
       const { data: alertSettings, error: settingsError } = await admin
         .from("router_alert_settings")
-        .select("disconnect_warning_minutes,disconnect_critical_minutes,enabled")
+        .select("disconnect_warning_minutes,disconnect_critical_minutes,enabled,monitored_interface_name,interface_capacity_mbps")
         .eq("router_id", routerRecord.id)
         .eq("organization_id", routerRecord.organization_id)
         .maybeSingle();
@@ -75,6 +75,27 @@ router.post("/hotspot-snapshots/run", async (req, res) => {
       if (connectivityState !== "connected") {
         summary.skipped += 1;
         continue;
+      }
+      if (alertSettings?.enabled !== false && alertSettings?.monitored_interface_name && alertSettings?.interface_capacity_mbps) {
+        try {
+          const networkResult = await executeRouterOsRead(routerRecord.id, "network.overview");
+          const interfaces = (networkResult.data as {network?:{interfaces?:Array<{name?:string|null;running?:boolean;disabled?:boolean;rxByte?:string|number|null;txByte?:string|number|null}>}} | undefined)?.network?.interfaces ?? [];
+          const monitored = interfaces.find(item => item.name === alertSettings.monitored_interface_name && item.running && !item.disabled);
+          if (monitored) {
+            const { error: sampleError } = await admin.rpc("record_router_interface_sample_worker", {
+              p_organization_id: routerRecord.organization_id,
+              p_router_id: routerRecord.id,
+              p_interface_name: alertSettings.monitored_interface_name,
+              p_rx_bytes: String(monitored.rxByte ?? 0),
+              p_tx_bytes: String(monitored.txByte ?? 0),
+            });
+            if (sampleError) summary.failed += 1;
+          } else {
+            summary.skipped += 1;
+          }
+        } catch {
+          summary.failed += 1;
+        }
       }
       const result = await executeRouterOsRead(routerRecord.id, "hotspot.overview");
       const data = result.data ?? {};
