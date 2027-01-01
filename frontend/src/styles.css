@@ -180,3 +180,18 @@ body,.app-shell,.auth-screen,.claim-screen{background-color:#071426;background-i
 .hotspot-session-list>div:hover{background:rgba(72,132,196,.06)}
 button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid #ff9a45;outline-offset:2px}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+
+.network-overview{padding:17px;border:1px solid rgba(83,151,220,.16);border-radius:12px;background:#0a1b30;animation:sib-enter-up .35s ease both}
+.network-overview-head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px}
+.network-overview-head>div{display:grid;gap:4px}.network-overview-head .eyebrow{margin:0}.network-overview-head b{font:700 13px Manrope;color:#eaf1fb}
+.network-pulse{display:flex;align-items:center;gap:7px;font-size:9px;color:#85c9ae}.network-pulse i{width:7px;height:7px;border-radius:50%;background:#28c58b;box-shadow:0 0 10px rgba(40,197,139,.45);animation:network-pulse 2s ease-in-out infinite}
+.network-pulse.checking{color:#ffbd7a}.network-pulse.checking i{background:#ff9b45;box-shadow:0 0 9px rgba(255,155,69,.4)}
+.network-overview-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.network-overview-grid>div{display:grid;gap:5px;padding:12px;border-radius:8px;border:1px solid rgba(154,177,207,.1);background:#0c2139;transition:transform .2s ease,border-color .2s ease}
+.network-overview-grid>div:hover{transform:translateY(-2px);border-color:rgba(83,151,220,.35)}
+.network-overview-grid span{font-size:9px;color:#9aadc7}.network-overview-grid strong{font:800 23px Manrope;color:#f2f6fd}.network-overview-grid small{font-size:9px;color:#6f89a8}
+.network-warning{display:flex;align-items:flex-start;gap:9px;margin-top:12px;padding:11px;border:1px solid rgba(255,155,69,.2);border-radius:8px;background:rgba(255,120,0,.07);color:#f2bc8a;font-size:10px;line-height:1.55}
+.network-warning svg{flex:none;margin-top:1px}.network-warning b{color:#ffd0a2}.network-empty{font-size:10px;color:#8298b6;margin:10px 0 0}
+@keyframes network-pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.55;transform:scale(.82)}}
+@media(max-width:520px){.network-overview-grid{grid-template-columns:1fr 1fr}.network-overview-grid>div:first-child{grid-column:1/-1}}
+@media(prefers-reduced-motion:reduce){.network-pulse i{animation:none}}
