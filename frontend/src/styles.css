@@ -195,3 +195,12 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
 @keyframes network-pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.55;transform:scale(.82)}}
 @media(max-width:520px){.network-overview-grid{grid-template-columns:1fr 1fr}.network-overview-grid>div:first-child{grid-column:1/-1}}
 @media(prefers-reduced-motion:reduce){.network-pulse i{animation:none}}
+
+.router-filter-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px 0 13px;border-bottom:1px solid var(--line);margin-bottom:2px}
+.router-filter-bar>span{font-size:9px;color:#8298b6;letter-spacing:.3px}
+.router-filter-bar>div{display:flex;gap:6px;flex-wrap:wrap}
+.router-filter-bar button{display:flex;align-items:center;gap:6px;padding:7px 9px;border:1px solid rgba(154,177,207,.13);border-radius:7px;background:#0a1b30;color:#8fa6c4;font-size:9px;transition:background .2s ease,border-color .2s ease,color .2s ease}
+.router-filter-bar button b{font-size:9px;color:#c8d8eb}
+.router-filter-bar button:hover{border-color:rgba(83,151,220,.35);color:#eaf1fb}
+.router-filter-bar button.active{background:#10345a;border-color:rgba(74,153,231,.38);color:#fff}
+@media(max-width:520px){.router-filter-bar{align-items:flex-start;flex-direction:column}.router-filter-bar>div{width:100%}.router-filter-bar button{flex:1;justify-content:center}}
