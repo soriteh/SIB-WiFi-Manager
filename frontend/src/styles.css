@@ -362,3 +362,10 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
 .router-network-interface small,.router-network-line small{font-size:9px;color:#829bb8;overflow-wrap:anywhere}
 .router-network-interface>span:last-child{text-align:right}
 @media(max-width:560px){.router-network-interface,.router-network-line{align-items:flex-start;flex-direction:column}.router-network-interface>span:last-child{text-align:left}}
+
+.router-network-summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;margin-bottom:7px}
+.router-network-summary>span{display:grid;gap:4px;min-width:0;padding:9px;border:1px solid rgba(120,160,195,.12);border-radius:7px;background:rgba(7,24,42,.5)}
+.router-network-summary b{font-size:12px;color:#dceeff;overflow-wrap:anywhere}
+.router-network-summary small{font-size:8px;color:#829bb8}
+.router-network-interface>span:last-child>b{font-size:9px;color:#8fd7b3}
+@media(max-width:560px){.router-network-summary{grid-template-columns:repeat(2,minmax(0,1fr))}}
