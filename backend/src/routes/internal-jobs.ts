@@ -34,8 +34,18 @@ router.post("/hotspot-snapshots/run", async (req, res) => {
   const summary = { eligible: routers.length, sampled: 0, skipped: 0, failed: 0 };
   for (const routerRecord of routers as Array<{ id: string; organization_id: string }>) {
     try {
-      const { data: latest } = await admin.from("router_hotspot_snapshots").select("sampled_at").eq("router_id", routerRecord.id).order("sampled_at", { ascending: false }).limit(1).maybeSingle();
-      if (latest?.sampled_at && new Date(latest.sampled_at).getTime() > Date.now() - 4 * 60 * 1000) {
+      const { data: tunnel, error: tunnelError } = await admin
+        .from("tunnel_sessions")
+        .select("status, revoked_at")
+        .eq("router_id", routerRecord.id)
+        .order("generated_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      if (tunnelError) {
+        summary.failed += 1;
+        continue;
+      }
+      if (!tunnel || tunnel.status !== "connected" || tunnel.revoked_at) {
         summary.skipped += 1;
         continue;
       }
@@ -50,19 +60,18 @@ router.post("/hotspot-snapshots/run", async (req, res) => {
       };
       const bytesIn = sessions.reduce((sum, item) => sum + asBytes(item.bytesIn), 0n);
       const bytesOut = sessions.reduce((sum, item) => sum + asBytes(item.bytesOut), 0n);
-      const { error: insertError } = await admin.from("router_hotspot_snapshots").insert({
-        organization_id: routerRecord.organization_id,
-        router_id: routerRecord.id,
-        active_sessions: sessions.length,
-        hotspot_users: Array.isArray(data.users) ? data.users.length : 0,
-        hotspot_profiles: Array.isArray(data.profiles) ? data.profiles.length : 0,
-        bytes_in: bytesIn.toString(),
-        bytes_out: bytesOut.toString(),
+      const { data: recorded, error: insertError } = await admin.rpc("record_router_hotspot_snapshot_worker", {
+        p_organization_id: routerRecord.organization_id,
+        p_router_id: routerRecord.id,
+        p_active_sessions: sessions.length,
+        p_hotspot_users: Array.isArray(data.users) ? data.users.length : 0,
+        p_hotspot_profiles: Array.isArray(data.profiles) ? data.profiles.length : 0,
+        p_bytes_in: bytesIn.toString(),
+        p_bytes_out: bytesOut.toString(),
       });
-      if (insertError) {
-        if (insertError.code === "23505") summary.skipped += 1;
-        else summary.failed += 1;
-      } else summary.sampled += 1;
+      if (insertError) summary.failed += 1;
+      else if ((recorded as { recorded?: boolean } | null)?.recorded) summary.sampled += 1;
+      else summary.skipped += 1;
     } catch {
       summary.failed += 1;
     }
