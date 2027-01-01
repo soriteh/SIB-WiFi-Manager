@@ -14,6 +14,7 @@ type HotspotHistory = { samples: Array<{ sampledAt: string; activeSessions: numb
 type ConnectivityHistory = { events: Array<{ id: number; state: "connected" | "disconnected" | "unknown"; reasonCode?: string | null; occurredAt: string }> };
 type NetworkOverview = { totalRouters: number; connectedRouters: number; attentionRouters: number; recentEvents: Array<{ id: number; routerId: string; routerName: string; state: "connected" | "disconnected" | "unknown"; reasonCode?: string | null; occurredAt: string }> };
 type NetworkAvailability = { windowHours: number; routers: Array<{ routerId: string; routerName: string; availabilityPercent: number | null; connectedSeconds: number; disconnectedSeconds: number | null; monitoredSeconds: number; observations: number }> };
+type NetworkAlert = { id: number; routerId: string; routerName: string; type: string; severity: "warning" | "critical"; status: "open" | "resolved"; reasonCode?: string | null; openedAt: string; resolvedAt?: string | null };
 const byteCount = (value: string | number | null | undefined): bigint => {
   try { const parsed = BigInt(value ?? 0); return parsed >= 0n ? parsed : 0n; }
   catch { return 0n; }
@@ -79,6 +80,8 @@ export default function ManagementPage({ section }: { section: string }) {
   const [networkOverviewLoading, setNetworkOverviewLoading] = useState(false);
   const [networkOverviewError, setNetworkOverviewError] = useState("");
   const [networkAvailability, setNetworkAvailability] = useState<NetworkAvailability | null>(null);
+  const [networkAlerts, setNetworkAlerts] = useState<NetworkAlert[]>([]);
+  const [networkAlertsError, setNetworkAlertsError] = useState("");
 
   useEffect(() => {
     if (section !== "Supervision réseau" || !db || !organizationId) return;
@@ -88,12 +91,15 @@ export default function ManagementPage({ section }: { section: string }) {
     void Promise.all([
       db.rpc("get_org_network_overview", { p_organization_id: organizationId, p_limit: 15 }),
       db.rpc("get_org_network_availability", { p_organization_id: organizationId, p_hours: 24 }),
+      db.rpc("get_org_network_alerts", { p_organization_id: organizationId, p_status: "open", p_limit: 30 }),
     ])
-      .then(([overviewResult, availabilityResult]) => {
+      .then(([overviewResult, availabilityResult, alertsResult]) => {
         if (cancelled) return;
         if (overviewResult.error) setNetworkOverviewError("Impossible de charger la supervision réseau.");
         else setNetworkOverview(overviewResult.data as NetworkOverview);
         if (!availabilityResult.error) setNetworkAvailability(availabilityResult.data as NetworkAvailability);
+        if (alertsResult.error) setNetworkAlertsError("Les alertes réseau sont temporairement indisponibles.");
+        else setNetworkAlerts(((alertsResult.data as { alerts?: NetworkAlert[] } | null)?.alerts ?? []));
       })
       .catch(() => { if (!cancelled) setNetworkOverviewError("Erreur de connexion à la supervision."); })
       .finally(() => { if (!cancelled) setNetworkOverviewLoading(false); });
@@ -462,11 +468,14 @@ export default function ManagementPage({ section }: { section: string }) {
         void Promise.all([
           db.rpc("get_org_network_overview", { p_organization_id: organizationId, p_limit: 15 }),
           db.rpc("get_org_network_availability", { p_organization_id: organizationId, p_hours: 24 }),
-        ]).then(([overviewResult, availabilityResult]) => {
+          db.rpc("get_org_network_alerts", { p_organization_id: organizationId, p_status: "open", p_limit: 30 }),
+        ]).then(([overviewResult, availabilityResult, alertsResult]) => {
           if (overviewResult.error) setNetworkOverviewError("Impossible de charger la supervision réseau.");
           else setNetworkOverview(overviewResult.data as NetworkOverview);
           if (availabilityResult.error) setNetworkOverviewError("Les statistiques de disponibilité sont temporairement indisponibles.");
           else setNetworkAvailability(availabilityResult.data as NetworkAvailability);
+          if (alertsResult.error) setNetworkAlertsError("Les alertes réseau sont temporairement indisponibles.");
+          else setNetworkAlerts((alertsResult.data as { alerts?: NetworkAlert[] } | null)?.alerts ?? []);
         }).catch(() => setNetworkOverviewError("Erreur de connexion à la supervision."))
           .finally(() => setNetworkOverviewLoading(false));
       }} disabled={networkOverviewLoading}><RefreshCw size={14} className={networkOverviewLoading ? "spin" : ""}/> Actualiser</button></div>
@@ -475,6 +484,11 @@ export default function ManagementPage({ section }: { section: string }) {
         <div><span>Routeurs enregistrés</span><strong>{overview?.totalRouters ?? "—"}</strong><small>Parc de l'organisation</small></div>
         <div><span>Tunnels connectés</span><strong>{overview?.connectedRouters ?? "—"}</strong><small>Sessions VPN confirmées</small></div>
         <div><span>À vérifier</span><strong>{overview?.attentionRouters ?? "—"}</strong><small>Déconnectés ou sans tunnel actif</small></div>
+      </div>
+      <div className="data-panel network-alerts-panel"><div className="data-panel-head"><h2><Activity size={15}/> Alertes réseau actives</h2><span>{networkAlerts.length} ouverte(s)</span></div>
+        {networkAlertsError && <div className="management-alert error">{networkAlertsError}</div>}
+        {networkAlerts.length ? networkAlerts.map(alert=><div className="network-alert-row" key={alert.id}><div className={alert.severity === "critical" ? "network-alert-icon critical" : "network-alert-icon"}><Activity size={15}/></div><div className="network-alert-copy"><b>{alert.routerName}</b><small>VPN indisponible depuis le {new Date(alert.openedAt).toLocaleString("fr-FR")} · {alert.reasonCode?.replaceAll("_"," ") ?? "VPN_DISCONNECTED"}</small></div><span className={alert.severity === "critical" ? "alert-severity critical" : "alert-severity"}>{alert.severity === "critical" ? "Critique" : "Avertissement"}</span></div>) : <div className="network-alert-empty"><Activity size={16}/><span>Aucune coupure prolongée détectée.</span></div>}
+        <small className="network-alert-footnote">Une alerte est ouverte après 10 minutes de déconnexion continue et devient critique après 60 minutes.</small>
       </div>
       <div className="data-panel"><div className="data-panel-head"><h2>Disponibilité VPN · 24 heures</h2><span>Calculée sur les événements enregistrés</span></div>
         {networkAvailability?.routers.length ? networkAvailability.routers.map(item=><div className="availability-row" key={item.routerId}><div><b>{item.routerName}</b><small>{item.availabilityPercent === null ? "Historique insuffisant" : item.availabilityPercent.toLocaleString("fr-FR",{maximumFractionDigits:2}) + " % de disponibilité"} · {item.observations} transition(s)</small></div><div className="availability-meter"><div><i style={{width:(item.availabilityPercent ?? 0)+"%"}}/></div><strong>{item.availabilityPercent === null ? "—" : item.availabilityPercent.toLocaleString("fr-FR",{maximumFractionDigits:1})+" %"}</strong></div></div>) : <div className="empty-state">Les indicateurs apparaîtront après les premiers relevés de connexion.</div>}
