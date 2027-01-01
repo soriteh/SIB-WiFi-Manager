@@ -502,7 +502,7 @@ export default function ManagementPage({ section }: { section: string }) {
     if(!db||!organizationId||!value)return;
     setRouterAlertSettingsBusy(routerId);setRouterAlertSettingsError(previous=>({...previous,[routerId]:""}));
     try{
-      const {data,error}=await db.rpc("save_router_alert_settings",{p_organization_id:organizationId,p_router_id:routerId,p_disconnect_warning_minutes:value.disconnectWarningMinutes,p_disconnect_critical_minutes:value.disconnectCriticalMinutes,p_saturation_warning_percent:value.saturationWarningPercent,p_saturation_critical_percent:value.saturationCriticalPercent,p_low_availability_percent:value.lowAvailabilityPercent,p_enabled:value.enabled});
+      const {data,error}=await db.rpc("save_router_alert_settings",{p_organization_id:organizationId,p_router_id:routerId,p_disconnect_warning_minutes:value.disconnectWarningMinutes,p_disconnect_critical_minutes:value.disconnectCriticalMinutes,p_saturation_warning_percent:value.saturationWarningPercent,p_saturation_critical_percent:value.saturationCriticalPercent,p_low_availability_percent:value.lowAvailabilityPercent,p_enabled:value.enabled,p_monitored_interface_name:value.monitoredInterfaceName??null,p_interface_capacity_mbps:value.interfaceCapacityMbps??null});
       if(error)throw error;
       setRouterAlertSettings(previous=>({...previous,[routerId]:data as RouterAlertSettings}));
       setSuccess("Seuils d’alerte enregistrés.");
