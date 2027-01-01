@@ -332,7 +332,7 @@ export default function ManagementPage({ section }: { section: string }) {
       if (!token) throw new Error("Session expirée. Reconnectez-vous.");
       const apiBase = import.meta.env.VITE_API_BASE_URL?.trim();
       if (!apiBase) throw new Error("API non configurée.");
-      const response = await fetch(apiBase.replace(/\\/$/, "") + "/api/v1/routers/" + routerId + "/connectivity/history?days=30", {
+      const response = await fetch(apiBase.replace(/\/$/, "") + "/api/v1/routers/" + routerId + "/connectivity/history?days=30", {
         headers: { Authorization: "Bearer " + token }, signal: AbortSignal.timeout(8000),
       });
       if (!response.ok) throw new Error("Historique des incidents indisponible.");
@@ -365,7 +365,7 @@ export default function ManagementPage({ section }: { section: string }) {
       setHotspotData(previous => ({ ...previous, [routerId]: payload.data! }));
       setHotspotUpdatedAt(previous => ({ ...previous, [routerId]: Date.now() }));
       try {
-        const historyResponse = await fetch(apiBase.replace(/\\/$/, "") + "/api/v1/routers/" + routerId + "/hotspot/history?hours=24", {
+        const historyResponse = await fetch(apiBase.replace(/\/$/, "") + "/api/v1/routers/" + routerId + "/hotspot/history?hours=24", {
           headers: { Authorization: "Bearer " + token },
           signal: AbortSignal.timeout(8000),
         });
