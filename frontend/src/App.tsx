@@ -16,7 +16,8 @@ type AccountRole = "platform_admin" | "organization_admin" | "technician" | "cli
 const navGroups: { title: string; items: { label: Section; icon: typeof LayoutDashboard; tag?: string }[] }[] = [
   { title: "PILOTAGE", items: [{ label: "Vue générale", icon: LayoutDashboard }] },
   { title: "INFRASTRUCTURE", items: [
-    { label: "Routeurs", icon: Router },\n    { label: "Supervision réseau", icon: Activity },
+    { label: "Routeurs", icon: Router },
+    { label: "Supervision réseau", icon: Activity },
     { label: "Sites clients", icon: Building2 },
     { label: "Techniciens", icon: Users },
   ] },
