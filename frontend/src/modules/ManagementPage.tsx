@@ -604,7 +604,7 @@ export default function ManagementPage({ section }: { section: string }) {
     const routerId=expandedRouterId;
     const timer=window.setInterval(()=>{void loadNetworkDiagnostics(routerId);},15000);
     return ()=>window.clearInterval(timer);
-  },[expandedRouterId,Boolean(networkDiagnostics[expandedRouterId])]);
+  },[expandedRouterId,networkDiagnostics]);
 
   async function loadHotspotOverview(routerId: string) {
     if (!db || hotspotLoadingId) return;
