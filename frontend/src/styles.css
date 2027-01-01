@@ -379,3 +379,9 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
 .router-rate-history>div{height:32px;display:flex;align-items:flex-end;gap:3px;padding:3px 0}
 .router-rate-history i{display:block;flex:1;min-width:2px;border-radius:2px 2px 0 0;background:linear-gradient(180deg,#38bdf8,#2563eb);opacity:.8;transition:height .2s ease}
 @media(prefers-reduced-motion:reduce){.router-rate-history i{transition:none}}
+
+.network-alert-head-actions{display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap}
+.network-alert-head-actions select{min-width:110px;padding:7px 9px;border:1px solid rgba(113,150,190,.2);border-radius:7px;background:#0a1b2e;color:#cbdced;font-size:9px}
+.network-alert-status{font-size:8px;padding:4px 7px;border-radius:20px;color:#a8bcd2;background:rgba(148,163,184,.1)}
+.network-alert-head-actions .secondary-button{font-size:9px;padding:7px 9px}
+@media(max-width:620px){.network-alert-head-actions{justify-content:flex-start;width:100%}.network-alert-head-actions select{flex:1}}
