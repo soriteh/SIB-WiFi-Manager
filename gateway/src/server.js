@@ -90,7 +90,7 @@ app.post("/v1/routeros/read", async (req, res) => {
   }
 
   const { routerId, operation } = req.body || {};
-  if (typeof routerId !== "string" || operation !== "hotspot.overview") {
+  if (typeof routerId !== "string" || !["hotspot.overview", "system.identity"].includes(operation)) {
     return res.status(400).json({ ok: false, error: "OPERATION_NOT_ALLOWED" });
   }
   const clientKey = req.ip || "unknown";
@@ -115,6 +115,31 @@ app.post("/v1/routeros/read", async (req, res) => {
       const data = await response.json();
       return Array.isArray(data) ? data : [];
     };
+
+    if (operation === "system.identity") {
+      const [identityRaw, resourceRaw, boardRaw] = await Promise.all([
+        read("system/identity"),
+        read("system/resource"),
+        read("system/routerboard")
+      ]);
+      const identity = identityRaw[0] || {};
+      const resource = resourceRaw[0] || {};
+      const board = boardRaw[0] || {};
+      return res.json({
+        ok: true, routerId, operation,
+        data: { system: {
+          identity: identity.name ?? null,
+          boardName: board["model"] ?? board["board-name"] ?? null,
+          version: resource.version ?? null,
+          architecture: resource["architecture-name"] ?? null,
+          uptime: resource.uptime ?? null,
+          cpuLoad: resource["cpu-load"] ?? null,
+          freeMemory: resource["free-memory"] ?? null,
+          totalMemory: resource["total-memory"] ?? null,
+          serialNumber: board["serial-number"] ?? null
+        }}
+      });
+    }
 
     const [profilesRaw, usersRaw, activeRaw] = await Promise.all([
       read("ip/hotspot/profile"),
