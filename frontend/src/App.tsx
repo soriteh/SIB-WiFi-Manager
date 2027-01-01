@@ -6,10 +6,10 @@ import {
   Activity, ArrowDownRight, ArrowUpRight, Bot, Building2, Cable,
   ChevronDown, CircleDollarSign, CreditCard, LayoutDashboard, LogOut, Menu,
   Network, Router, Search, Settings2, ShieldCheck, Ticket, Users,
-  Wifi, X
+  Wifi, Wrench, X
 } from "lucide-react";
 
-type Section = "Vue générale" | "Routeurs" | "Supervision réseau" | "Techniciens" | "Sites clients" | "Tickets" | "Crédits & abonnements" | "Installation IA" | "Paramètres" | "Console plateforme" | "Hotspot & Mikhmon";
+type Section = "Vue générale" | "Routeurs" | "Supervision réseau" | "Techniciens" | "Sites clients" | "Tickets" | "Crédits & abonnements" | "Installation IA" | "Paramètres" | "Console plateforme" | "Hotspot & Mikhmon" | "Maintenance";
 
 type AccountRole = "platform_admin" | "organization_admin" | "technician" | "client" | "reseller" | "unknown";
 
@@ -18,6 +18,7 @@ const navGroups: { title: string; items: { label: Section; icon: typeof LayoutDa
   { title: "INFRASTRUCTURE", items: [
     { label: "Routeurs", icon: Router },
     { label: "Supervision réseau", icon: Activity },
+    { label: "Maintenance", icon: Wrench },
     { label: "Sites clients", icon: Building2 },
     { label: "Techniciens", icon: Users },
   ] },
