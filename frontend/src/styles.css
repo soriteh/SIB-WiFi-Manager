@@ -225,3 +225,13 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
 .status-chip.status-warning{color:#ffc18d;border-color:rgba(255,155,69,.22);background:rgba(255,120,0,.07)}
 .network-overview-global strong{font-variant-numeric:tabular-nums}
 @media(max-width:640px){.network-overview-global{grid-template-columns:1fr 1fr}.network-overview-global>div:first-child{grid-column:1/-1}.network-overview-global>div{min-height:94px}}
+
+.availability-row{display:grid;grid-template-columns:minmax(130px,1fr) minmax(180px,1.1fr);align-items:center;gap:16px;padding:12px 0;border-top:1px solid rgba(154,177,207,.09)}
+.availability-row>div:first-child{display:grid;gap:5px;min-width:0}
+.availability-row>div:first-child b{font-size:10px;color:#dce9f8}
+.availability-row>div:first-child small{font-size:8px;color:#8199b8}
+.availability-meter{display:flex;align-items:center;gap:10px}
+.availability-meter>div{height:6px;flex:1;overflow:hidden;border-radius:20px;background:#142b43}
+.availability-meter>div i{display:block;height:100%;border-radius:20px;background:#28c58b;transition:width .55s ease}
+.availability-meter strong{min-width:48px;text-align:right;font-size:10px;color:#b9d9ca;font-variant-numeric:tabular-nums}
+@media(max-width:520px){.availability-row{grid-template-columns:1fr;gap:8px}.availability-meter{width:100%}}
