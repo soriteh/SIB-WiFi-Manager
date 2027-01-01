@@ -4,6 +4,7 @@ import { supabase } from "../lib/supabase";
 
 type Membership = { organization_id: string; role: string; is_active: boolean };
 type TeamMember = { organization_id: string; user_id: string; role: string; is_active: boolean };
+type TechnicianProfile = { id: string; full_name: string | null };
 type Client = { id: string; name: string; phone: string | null; email: string | null; address: string | null; status: string };
 type Site = { id: string; client_id: string; name: string; address: string | null; status: string };
 type RouterRow = { id: string; client_id: string; site_id: string; display_name: string; model: string | null; subscription_status: string; tunnel_status: string; hotspot_status: string };
@@ -91,6 +92,8 @@ export default function ManagementPage({ section }: { section: string }) {
   const [maintenanceDate,setMaintenanceDate]=useState("");
   const [maintenancePriority,setMaintenancePriority]=useState<"low"|"normal"|"high"|"critical">("normal");
   const [maintenanceDescription,setMaintenanceDescription]=useState("");
+  const [maintenanceAssignee,setMaintenanceAssignee]=useState("");
+  const [technicianProfiles,setTechnicianProfiles]=useState<TechnicianProfile[]>([]);
   const [maintenanceNote,setMaintenanceNote]=useState<Record<number,string>>({});
   const [maintenanceBusy,setMaintenanceBusy]=useState(false);
   const [maintenanceError,setMaintenanceError]=useState("");
@@ -145,10 +148,10 @@ export default function ManagementPage({ section }: { section: string }) {
       const {error:createError}=await db.rpc("create_router_maintenance",{
         p_organization_id:organizationId,p_router_id:maintenanceRouterId,p_title:maintenanceTitle.trim(),
         p_description:maintenanceDescription.trim()||null,p_priority:maintenancePriority,
-        p_scheduled_at:new Date(maintenanceDate).toISOString(),p_assigned_to:null
+        p_scheduled_at:new Date(maintenanceDate).toISOString(),p_assigned_to:maintenanceAssignee||null
       });
       if(createError)throw createError;
-      setMaintenanceTitle("");setMaintenanceDescription("");setMaintenanceDate("");
+      setMaintenanceTitle("");setMaintenanceDescription("");setMaintenanceDate("");setMaintenanceAssignee("");
       await refreshMaintenance();setMaintenanceSuccess("Maintenance planifiée.");
     }catch(cause){setMaintenanceError(cause instanceof Error?cause.message:"Création impossible. Vérifiez les champs.");}
     finally{setMaintenanceBusy(false);}
@@ -226,7 +229,13 @@ export default function ManagementPage({ section }: { section: string }) {
     setSites((siteResult.data ?? []) as Site[]);
     setRouters((routerResult.data ?? []) as RouterRow[]);
     setWallets((walletResult.data ?? []) as Wallet[]);
-    setTeamMembers((teamResult.data ?? []) as TeamMember[]);
+    const activeTeam = (teamResult.data ?? []) as TeamMember[];
+    setTeamMembers(activeTeam);
+    const technicianIds = activeTeam.filter(member => member.role === "technician" || member.role === "organization_admin" || member.role === "super_admin").map(member => member.user_id);
+    if (technicianIds.length) {
+      const { data: profileRows } = await db.from("profiles").select("id,full_name").in("id", technicianIds);
+      setTechnicianProfiles((profileRows ?? []) as TechnicianProfile[]);
+    } else setTechnicianProfiles([]);
     setMonthlyCredits(Number(organizationResult.data?.router_monthly_credits ?? 1000));
     setGnfPerCredit(rateResult.data?.gnf_per_credit == null ? null : Number(rateResult.data.gnf_per_credit));
     setLoading(false);
@@ -607,6 +616,7 @@ export default function ManagementPage({ section }: { section: string }) {
           <label>Intitulé<input required minLength={3} maxLength={120} value={maintenanceTitle} onChange={e=>setMaintenanceTitle(e.target.value)} placeholder="Ex. Vérification du réseau Wi-Fi"/></label>
           <label>Date et heure<input required type="datetime-local" value={maintenanceDate} onChange={e=>setMaintenanceDate(e.target.value)} min={new Date().toISOString().slice(0,16)}/></label>
           <label>Priorité<select value={maintenancePriority} onChange={e=>setMaintenancePriority(e.target.value as typeof maintenancePriority)}><option value="low">Faible</option><option value="normal">Normale</option><option value="high">Élevée</option><option value="critical">Critique</option></select></label>
+          <label>Technicien responsable<select value={maintenanceAssignee} onChange={e=>setMaintenanceAssignee(e.target.value)}><option value="">Non affecté</option>{technicianProfiles.map(person=><option key={person.id} value={person.id}>{person.full_name?.trim()||"Technicien"}{person.id===userId?" (vous)":""}</option>)}</select></label>
           <label className="maintenance-description">Description<textarea rows={2} maxLength={2000} value={maintenanceDescription} onChange={e=>setMaintenanceDescription(e.target.value)} placeholder="Travaux prévus, symptômes, pièces à vérifier…"/></label>
         </div>
         <button className="primary-button" type="submit" disabled={maintenanceBusy||!routers.length}><Plus size={15}/> {maintenanceBusy?"Enregistrement…":"Planifier la maintenance"}</button>
@@ -615,7 +625,7 @@ export default function ManagementPage({ section }: { section: string }) {
         {maintenanceJobs.length?maintenanceJobs.map(job=><article className="maintenance-job" key={job.id}>
           <div className="maintenance-job-head"><div><b>{job.title}</b><small>{job.routerName} · {new Date(job.scheduledAt).toLocaleString("fr-FR")}</small></div><span className={"maintenance-priority "+job.priority}>{priorityLabel[job.priority]}</span></div>
           {job.description&&<p>{job.description}</p>}
-          <div className="maintenance-job-meta"><span className={"maintenance-status "+job.status}>{statusLabel[job.status]}</span>{job.assignedTo&&<small>Technicien affecté</small>}</div>
+          <div className="maintenance-job-meta"><span className={"maintenance-status "+job.status}>{statusLabel[job.status]}</span>{job.assignedTo&&<small>{technicianProfiles.find(person=>person.id===job.assignedTo)?.full_name||"Technicien affecté"}</small>}</div>
           {job.resolutionNote&&<div className="maintenance-resolution"><b>Compte rendu</b><span>{job.resolutionNote}</span></div>}
           {canEdit&&job.status!=="completed"&&job.status!=="cancelled"&&<div className="maintenance-job-actions">
             {job.status==="scheduled"&&<button className="secondary-button" disabled={maintenanceBusy} onClick={()=>void updateMaintenance(job.id,"start")}>Démarrer</button>}
