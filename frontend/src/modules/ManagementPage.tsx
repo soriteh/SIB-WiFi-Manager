@@ -522,6 +522,7 @@ export default function ManagementPage({ section }: { section: string }) {
       if(!apiBase)throw new Error("API non configurée.");
       const apiBaseUrl=apiBase.endsWith("/")?apiBase.slice(0,-1):apiBase;
       const response=await fetch(apiBaseUrl+"/api/v1/routers/"+routerId+"/network/diagnostics",{headers:{Authorization:"Bearer "+token},signal:AbortSignal.timeout(10000)});
+      const payload=await response.json().catch(()=>({})) as {error?:string;network?:RouterNetworkDiagnostics};
       if(!response.ok){
         const messages:Record<string,string>={ROUTER_TUNNEL_NOT_CONNECTED:"Tunnel VPN non connecté.",ROUTEROS_GATEWAY_NOT_CONFIGURED:"Passerelle privée RouterOS non configurée.",ROUTEROS_GATEWAY_ROUTER_UNAVAILABLE:"Routeur absent de l’inventaire de la passerelle."};
         throw new Error(messages[payload.error??""]??payload.error??"Diagnostic réseau impossible.");
