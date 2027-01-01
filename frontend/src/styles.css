@@ -396,3 +396,13 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
 .router-alert-settings>small{font-size:8px;color:#819bb6}
 @media(max-width:560px){.router-alert-settings-grid{grid-template-columns:1fr}}
 @media(prefers-reduced-motion:reduce){.router-alert-settings{animation:none}}
+
+.router-resource-bars{display:grid!important;grid-template-columns:110px minmax(70px,1fr) 42px;align-items:center;gap:9px!important;margin-top:8px;padding:8px 0;border-top:1px solid rgba(120,160,195,.12)}
+.router-resource-bars>span{font-size:9px;color:#91a9c3}
+.router-resource-bars>div{height:6px;overflow:hidden;border-radius:10px;background:rgba(148,163,184,.15)}
+.router-resource-bars>div>i{display:block;height:100%;border-radius:10px;background:linear-gradient(90deg,#0ea5e9,#38bdf8);transition:width .35s ease}
+.router-resource-bars>div>i.warning{background:#f59e0b}
+.router-resource-bars>div>i.critical{background:#ef4444}
+.router-resource-bars>b{font-size:9px;text-align:right;color:#cfe5fa;font-variant-numeric:tabular-nums}
+@media(max-width:560px){.router-resource-bars{grid-template-columns:1fr 2fr 40px}}
+@media(prefers-reduced-motion:reduce){.router-resource-bars>div>i{transition:none}}
