@@ -12,6 +12,7 @@ type TunnelStatus = { allocation?: { vpnAddress?: string; status?: string } | nu
 type HotspotOverview = { profiles: Array<{ name?: string | null; rateLimit?: string | null }>; users: Array<{ name?: string | null; disabled?: boolean }>; activeSessions: Array<{ user?: string | null; uptime?: string | null; bytesIn?: string | number | null; bytesOut?: string | number | null }> };
 type HotspotHistory = { samples: Array<{ sampledAt: string; activeSessions: number; users: number; profiles: number; bytesIn: string | number; bytesOut: string | number }> };
 type ConnectivityHistory = { events: Array<{ id: number; state: "connected" | "disconnected" | "unknown"; reasonCode?: string | null; occurredAt: string }> };
+type NetworkOverview = { totalRouters: number; connectedRouters: number; attentionRouters: number; recentEvents: Array<{ id: number; routerId: string; routerName: string; state: "connected" | "disconnected" | "unknown"; reasonCode?: string | null; occurredAt: string }> };
 const byteCount = (value: string | number | null | undefined): bigint => {
   try { const parsed = BigInt(value ?? 0); return parsed >= 0n ? parsed : 0n; }
   catch { return 0n; }
@@ -73,6 +74,25 @@ export default function ManagementPage({ section }: { section: string }) {
   const [connectivityHistory, setConnectivityHistory] = useState<Record<string, ConnectivityHistory>>({});
   const [connectivityLoadingId, setConnectivityLoadingId] = useState("");
   const [connectivityErrors, setConnectivityErrors] = useState<Record<string, string>>({});
+  const [networkOverview, setNetworkOverview] = useState<NetworkOverview | null>(null);
+  const [networkOverviewLoading, setNetworkOverviewLoading] = useState(false);
+  const [networkOverviewError, setNetworkOverviewError] = useState("");
+
+  useEffect(() => {
+    if (section !== "Supervision réseau" || !db || !organizationId) return;
+    let cancelled = false;
+    setNetworkOverviewLoading(true);
+    setNetworkOverviewError("");
+    void db.rpc("get_org_network_overview", { p_organization_id: organizationId, p_limit: 15 })
+      .then(({ data, error: overviewError }) => {
+        if (cancelled) return;
+        if (overviewError) setNetworkOverviewError("Impossible de charger la supervision réseau.");
+        else setNetworkOverview(data as NetworkOverview);
+      })
+      .catch(() => { if (!cancelled) setNetworkOverviewError("Erreur de connexion à la supervision."); })
+      .finally(() => { if (!cancelled) setNetworkOverviewLoading(false); });
+    return () => { cancelled = true; };
+  }, [section, organizationId, db]);
 
   const role = memberships.find(m => m.organization_id === organizationId)?.role ?? "";
   const canManage = role === "technician" || role === "super_admin" || role === "organization_admin";
@@ -423,6 +443,24 @@ export default function ManagementPage({ section }: { section: string }) {
       </div>}
       <div className="data-panel"><div className="data-panel-head"><h2>Clients enregistrés</h2><span>{clients.length} client(s)</span></div>{clients.length ? clients.map(c=><div className="data-row" key={c.id}><div className="data-avatar"><Building2 size={16}/></div><div><b>{c.name}</b><small>{c.phone || c.email || c.address || "Coordonnées non renseignées"}</small></div><span className="status-chip">{c.status}</span></div>) : <div className="empty-state">Aucun client accessible pour le moment.</div>}</div>
       <div className="data-panel"><div className="data-panel-head"><h2>Sites enregistrés</h2><span>{sites.length} site(s)</span></div>{sites.length ? sites.map(s=><div className="data-row" key={s.id}><div className="data-avatar"><MapPin size={16}/></div><div><b>{s.name}</b><small>{clientLabel(s.client_id)} · {s.address || "Adresse non renseignée"}</small></div><span className="status-chip">{s.status}</span></div>) : <div className="empty-state">Aucun site enregistré.</div>}</div>
+    </section>;
+  }
+
+  if (section === "Supervision réseau") {
+    const overview = networkOverview;
+    return <section className="management-page">
+      <div className="page-heading"><div><div className="eyebrow">CENTRE DE SUPERVISION</div><h1>Supervision réseau</h1><p>État des tunnels VPN et derniers incidents de votre organisation.</p></div><button className="secondary-button" onClick={() => { setNetworkOverview(null); setNetworkOverviewLoading(true); void db?.rpc("get_org_network_overview", { p_organization_id: organizationId, p_limit: 15 }).then(({data,error:rpcError}) => { if(rpcError) setNetworkOverviewError("Impossible de charger la supervision réseau."); else setNetworkOverview(data as NetworkOverview); }).finally(()=>setNetworkOverviewLoading(false)); }} disabled={networkOverviewLoading}><RefreshCw size={14} className={networkOverviewLoading ? "spin" : ""}/> Actualiser</button></div>
+      {networkOverviewError && <div className="management-alert error">{networkOverviewError}</div>}
+      <div className="network-overview-grid network-overview-global">
+        <div><span>Routeurs enregistrés</span><strong>{overview?.totalRouters ?? "—"}</strong><small>Parc de l'organisation</small></div>
+        <div><span>Tunnels connectés</span><strong>{overview?.connectedRouters ?? "—"}</strong><small>Sessions VPN confirmées</small></div>
+        <div><span>À vérifier</span><strong>{overview?.attentionRouters ?? "—"}</strong><small>Déconnectés ou sans tunnel actif</small></div>
+      </div>
+      <div className="data-panel"><div className="data-panel-head"><h2>Incidents et changements récents</h2><span>{overview?.recentEvents.length ?? 0} événement(s)</span></div>
+        {networkOverviewLoading && <div className="network-loading"><span className="loading-dot"/> Actualisation des données réseau…</div>}
+        {!networkOverviewLoading && overview?.recentEvents.length ? overview.recentEvents.map(event=><div className="data-row" key={event.id}><div className="data-avatar"><Activity size={15}/></div><div><b>{event.routerName}</b><small>{event.state === "connected" ? "Tunnel connecté" : event.state === "disconnected" ? "Tunnel déconnecté" : "État inconnu"} · {event.reasonCode ? event.reasonCode.replaceAll("_"," ") + " · " : ""}{new Date(event.occurredAt).toLocaleString("fr-FR")}</small></div><span className={"status-chip " + (event.state === "connected" ? "status-good" : "status-warning")}>{event.state === "connected" ? "Rétabli" : "Incident"}</span></div>) : !networkOverviewLoading && <div className="empty-state">Aucun incident enregistré pour le moment.</div>}
+      </div>
+      <div className="management-hint">Les incidents apparaissent au fil des exécutions du worker de supervision. Un relevé périodique actif est nécessaire pour détecter les changements d'état.</div>
     </section>;
   }
 
