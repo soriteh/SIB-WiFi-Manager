@@ -14,7 +14,7 @@ type HotspotHistory = { samples: Array<{ sampledAt: string; activeSessions: numb
 type ConnectivityHistory = { events: Array<{ id: number; state: "connected" | "disconnected" | "unknown"; reasonCode?: string | null; occurredAt: string }> };
 type NetworkOverview = { totalRouters: number; connectedRouters: number; attentionRouters: number; recentEvents: Array<{ id: number; routerId: string; routerName: string; state: "connected" | "disconnected" | "unknown"; reasonCode?: string | null; occurredAt: string }> };
 type NetworkAvailability = { windowHours: number; routers: Array<{ routerId: string; routerName: string; availabilityPercent: number | null; connectedSeconds: number; disconnectedSeconds: number | null; monitoredSeconds: number; observations: number }> };
-type NetworkAlert = { id: number; routerId: string; routerName: string; type: string; severity: "warning" | "critical"; status: "open" | "resolved"; reasonCode?: string | null; openedAt: string; resolvedAt?: string | null };
+type NetworkAlert = { id: number; routerId: string; routerName: string; type: string; severity: "warning" | "critical"; status: "open" | "resolved"; workflowStatus: "new" | "assigned" | "in_progress" | "resolved"; assignedTo?: string | null; resolutionNote?: string | null; comments?: Array<{id:number;authorUserId:string;body:string;createdAt:string}>; reasonCode?: string | null; openedAt: string; resolvedAt?: string | null };
 const byteCount = (value: string | number | null | undefined): bigint => {
   try { const parsed = BigInt(value ?? 0); return parsed >= 0n ? parsed : 0n; }
   catch { return 0n; }
@@ -82,6 +82,8 @@ export default function ManagementPage({ section }: { section: string }) {
   const [networkAvailability, setNetworkAvailability] = useState<NetworkAvailability | null>(null);
   const [networkAlerts, setNetworkAlerts] = useState<NetworkAlert[]>([]);
   const [networkAlertsError, setNetworkAlertsError] = useState("");
+  const [alertNotes, setAlertNotes] = useState<Record<number,string>>({});
+  const [alertActionId, setAlertActionId] = useState<number | null>(null);
 
   useEffect(() => {
     if (section !== "Supervision réseau" || !db || !organizationId) return;
@@ -322,6 +324,34 @@ export default function ManagementPage({ section }: { section: string }) {
     return () => window.clearInterval(interval);
   }, [section, routers, refreshTunnelStatuses]);
 
+  async function updateNetworkAlert(alertId: number, action: "start" | "comment" | "resolve") {
+    if (!db || !organizationId || alertActionId !== null) return;
+    const note = (alertNotes[alertId] ?? "").trim();
+    if ((action === "comment" || action === "resolve") && note.length < (action === "resolve" ? 3 : 1)) {
+      setNetworkAlertsError(action === "resolve" ? "Ajoutez une note de résolution (3 caractères minimum)." : "Saisissez un commentaire.");
+      return;
+    }
+    setAlertActionId(alertId);
+    setNetworkAlertsError("");
+    try {
+      const { error: actionError } = await db.rpc("update_router_network_alert", {
+        p_organization_id: organizationId, p_alert_id: alertId, p_action: action,
+        p_assigned_to: null, p_note: note || null,
+      });
+      if (actionError) throw actionError;
+      const { data, error: refreshError } = await db.rpc("get_org_network_alerts", {
+        p_organization_id: organizationId, p_status: "open", p_limit: 30,
+      });
+      if (refreshError) throw refreshError;
+      setNetworkAlerts((data as {alerts?:NetworkAlert[]}|null)?.alerts ?? []);
+      setAlertNotes(previous => ({...previous,[alertId]:""}));
+    } catch (cause) {
+      setNetworkAlertsError(cause instanceof Error ? cause.message : "Action sur l'incident impossible.");
+    } finally {
+      setAlertActionId(null);
+    }
+  }
+
   async function loadConnectivityHistory(routerId: string) {
     if (!db) return;
     setConnectivityLoadingId(routerId);
@@ -487,7 +517,11 @@ export default function ManagementPage({ section }: { section: string }) {
       </div>
       <div className="data-panel network-alerts-panel"><div className="data-panel-head"><h2><Activity size={15}/> Alertes réseau actives</h2><span>{networkAlerts.length} ouverte(s)</span></div>
         {networkAlertsError && <div className="management-alert error">{networkAlertsError}</div>}
-        {networkAlerts.length ? networkAlerts.map(alert=><div className="network-alert-row" key={alert.id}><div className={alert.severity === "critical" ? "network-alert-icon critical" : "network-alert-icon"}><Activity size={15}/></div><div className="network-alert-copy"><b>{alert.routerName}</b><small>VPN indisponible depuis le {new Date(alert.openedAt).toLocaleString("fr-FR")} · {alert.reasonCode?.replaceAll("_"," ") ?? "VPN_DISCONNECTED"}</small></div><span className={alert.severity === "critical" ? "alert-severity critical" : "alert-severity"}>{alert.severity === "critical" ? "Critique" : "Avertissement"}</span></div>) : <div className="network-alert-empty"><Activity size={16}/><span>Aucune coupure prolongée détectée.</span></div>}
+        {networkAlerts.length ? networkAlerts.map(alert=><div className="network-alert-card" key={alert.id}>
+          <div className="network-alert-row"><div className={alert.severity === "critical" ? "network-alert-icon critical" : "network-alert-icon"}><Activity size={15}/></div><div className="network-alert-copy"><b>{alert.routerName}</b><small>VPN indisponible depuis le {new Date(alert.openedAt).toLocaleString("fr-FR")} · {alert.reasonCode?.replaceAll("_"," ") ?? "VPN_DISCONNECTED"}</small><small>Suivi : {({new:"Nouveau",assigned:"Affecté",in_progress:"En intervention",resolved:"Résolu"} as Record<string,string>)[alert.workflowStatus] ?? "Nouveau"}{alert.assignedTo ? " · Technicien affecté" : ""}</small></div><span className={alert.severity === "critical" ? "alert-severity critical" : "alert-severity"}>{alert.severity === "critical" ? "Critique" : "Avertissement"}</span></div>
+          {alert.comments?.map(comment=><div className="network-alert-comment" key={comment.id}><small>{new Date(comment.createdAt).toLocaleString("fr-FR")}</small><span>{comment.body}</span></div>)}
+          <div className="network-alert-actions"><textarea rows={2} value={alertNotes[alert.id] ?? ""} onChange={event=>setAlertNotes(previous=>({...previous,[alert.id]:event.target.value}))} placeholder="Commentaire ou note de résolution…"/><div><button type="button" className="secondary-button" disabled={alertActionId!==null} onClick={()=>void updateNetworkAlert(alert.id,"start")}>Prendre en charge</button><button type="button" className="secondary-button" disabled={alertActionId!==null} onClick={()=>void updateNetworkAlert(alert.id,"comment")}>Ajouter une note</button><button type="button" className="primary-button" disabled={alertActionId!==null} onClick={()=>void updateNetworkAlert(alert.id,"resolve")}>{alertActionId===alert.id?"Enregistrement…":"Résoudre"}</button></div></div>
+        </div>) : <div className="network-alert-empty"><Activity size={16}/><span>Aucune coupure prolongée détectée.</span></div>}
         <small className="network-alert-footnote">Une alerte est ouverte après 10 minutes de déconnexion continue et devient critique après 60 minutes.</small>
       </div>
       <div className="data-panel"><div className="data-panel-head"><h2>Disponibilité VPN · 24 heures</h2><span>Calculée sur les événements enregistrés</span></div>
