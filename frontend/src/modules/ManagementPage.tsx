@@ -533,28 +533,26 @@ export default function ManagementPage({ section }: { section: string }) {
       }
       if(!payload.network)throw new Error("Réponse de diagnostic réseau invalide.");
       const sampledAt=Date.now();
-      setNetworkPreviousSamples(previous=>{
-        const prior=previous[routerId];
-        if(prior){
-          const elapsedSeconds=(sampledAt-prior.sampledAt)/1000;
-          if(elapsedSeconds>=1){
-            const priorByName=new Map(prior.interfaces.map(item=>[item.name??"",item]));
-            const nextRates:Record<string,RouterInterfaceRate>={};
-            for(const item of payload.network!.interfaces){
-              const name=item.name??"";
-              const before=priorByName.get(name);
-              if(!name||!before||!item.running||item.disabled)continue;
-              const rxDelta=byteCount(item.rxByte)-byteCount(before.rxByte);
-              const txDelta=byteCount(item.txByte)-byteCount(before.txByte);
-              if(rxDelta<0n||txDelta<0n)continue;
-              nextRates[name]={name,rxMbps:Number(rxDelta)*8/elapsedSeconds/1_000_000,txMbps:Number(txDelta)*8/elapsedSeconds/1_000_000,sampledAt};
-            }
-            setNetworkInterfaceRates(current=>({...current,[routerId]:nextRates}));
-            setNetworkRateHistory(current=>({...current,[routerId]:Object.fromEntries(Object.entries(nextRates).map(([name,rate])=>[name,[...(current[routerId]?.[name]??[]),rate].slice(-20)]))}));
+      const prior=networkPreviousSamples[routerId];
+      if(prior){
+        const elapsedSeconds=(sampledAt-prior.sampledAt)/1000;
+        if(elapsedSeconds>=1){
+          const priorByName=new Map(prior.interfaces.map(item=>[item.name??"",item]));
+          const nextRates:Record<string,RouterInterfaceRate>={};
+          for(const item of payload.network!.interfaces){
+            const name=item.name??"";
+            const before=priorByName.get(name);
+            if(!name||!before||!item.running||item.disabled)continue;
+            const rxDelta=byteCount(item.rxByte)-byteCount(before.rxByte);
+            const txDelta=byteCount(item.txByte)-byteCount(before.txByte);
+            if(rxDelta<0n||txDelta<0n)continue;
+            nextRates[name]={name,rxMbps:Number(rxDelta)*8/elapsedSeconds/1_000_000,txMbps:Number(txDelta)*8/elapsedSeconds/1_000_000,sampledAt};
           }
+          setNetworkInterfaceRates(current=>({...current,[routerId]:nextRates}));
+          setNetworkRateHistory(current=>({...current,[routerId]:Object.fromEntries(Object.entries(nextRates).map(([name,rate])=>[name,[...(current[routerId]?.[name]??[]),rate].slice(-20)]))}));
         }
-        return {...previous,[routerId]:{sampledAt,interfaces:payload.network!.interfaces}};
-      });
+      }
+      setNetworkPreviousSamples(previous=>({...previous,[routerId]:{sampledAt,interfaces:payload.network!.interfaces}}));
       setNetworkDiagnostics(previous=>({...previous,[routerId]:payload.network!}));
     }catch(cause){setNetworkDiagnosticsErrors(previous=>({...previous,[routerId]:cause instanceof Error?cause.message:"Diagnostic réseau impossible."}));}
     finally{setNetworkDiagnosticsLoadingId("");}
