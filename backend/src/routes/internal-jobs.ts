@@ -26,7 +26,7 @@ router.post("/hotspot-snapshots/run", async (req, res) => {
   });
   const { data: routers, error } = await admin
     .from("routers")
-    .select("id, organization_id")
+    .select("id, organization_id, tunnel_status")
     .limit(50);
   if (error || !routers) return void res.status(500).json({ error: "HOTSPOT_ROUTER_LOOKUP_FAILED" });
 
