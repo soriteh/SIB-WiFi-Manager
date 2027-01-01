@@ -332,3 +332,12 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
 @media(max-width:650px){.router-detail-panel{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:390px){.router-detail-panel{grid-template-columns:1fr}}
 @media(prefers-reduced-motion:reduce){.router-detail-panel{animation:none}}
+
+.router-edit-trigger{margin:7px 0 0 8px;padding:6px 9px;font-size:9px}
+.router-edit-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:10px 0;padding:12px;border:1px solid rgba(65,145,220,.2);border-radius:9px;background:rgba(12,36,62,.55);animation:maintenance-enter .25s ease both}
+.router-edit-form label{display:grid;gap:5px;font-size:8px;color:#91a8c5}
+.router-edit-form input{width:100%;min-width:0;border:1px solid rgba(113,150,190,.2);border-radius:7px;background:#08182a;color:#dce9f8;padding:9px;font:inherit;font-size:10px}
+.router-edit-form input:focus{outline:none;border-color:rgba(66,151,235,.65);box-shadow:0 0 0 3px rgba(66,151,235,.08)}
+.router-edit-form button{grid-column:1/-1;justify-self:start}
+@media(max-width:480px){.router-edit-form{grid-template-columns:1fr}}
+@media(prefers-reduced-motion:reduce){.router-edit-form{animation:none}}
