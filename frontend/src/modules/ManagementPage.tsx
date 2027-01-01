@@ -455,7 +455,21 @@ export default function ManagementPage({ section }: { section: string }) {
   if (section === "Supervision réseau") {
     const overview = networkOverview;
     return <section className="management-page">
-      <div className="page-heading"><div><div className="eyebrow">CENTRE DE SUPERVISION</div><h1>Supervision réseau</h1><p>État des tunnels VPN et derniers incidents de votre organisation.</p></div><button className="secondary-button" onClick={() => { setNetworkOverview(null); setNetworkOverviewLoading(true); void db?.rpc("get_org_network_overview", { p_organization_id: organizationId, p_limit: 15 }).then(({data,error:rpcError}) => { if(rpcError) setNetworkOverviewError("Impossible de charger la supervision réseau."); else setNetworkOverview(data as NetworkOverview); }).finally(()=>setNetworkOverviewLoading(false)); }} disabled={networkOverviewLoading}><RefreshCw size={14} className={networkOverviewLoading ? "spin" : ""}/> Actualiser</button></div>
+      <div className="page-heading"><div><div className="eyebrow">CENTRE DE SUPERVISION</div><h1>Supervision réseau</h1><p>État des tunnels VPN et derniers incidents de votre organisation.</p></div><button className="secondary-button" onClick={() => {
+        if (!db || !organizationId) return;
+        setNetworkOverviewLoading(true);
+        setNetworkOverviewError("");
+        void Promise.all([
+          db.rpc("get_org_network_overview", { p_organization_id: organizationId, p_limit: 15 }),
+          db.rpc("get_org_network_availability", { p_organization_id: organizationId, p_hours: 24 }),
+        ]).then(([overviewResult, availabilityResult]) => {
+          if (overviewResult.error) setNetworkOverviewError("Impossible de charger la supervision réseau.");
+          else setNetworkOverview(overviewResult.data as NetworkOverview);
+          if (availabilityResult.error) setNetworkOverviewError("Les statistiques de disponibilité sont temporairement indisponibles.");
+          else setNetworkAvailability(availabilityResult.data as NetworkAvailability);
+        }).catch(() => setNetworkOverviewError("Erreur de connexion à la supervision."))
+          .finally(() => setNetworkOverviewLoading(false));
+      }} disabled={networkOverviewLoading}><RefreshCw size={14} className={networkOverviewLoading ? "spin" : ""}/> Actualiser</button></div>
       {networkOverviewError && <div className="management-alert error">{networkOverviewError}</div>}
       <div className="network-overview-grid network-overview-global">
         <div><span>Routeurs enregistrés</span><strong>{overview?.totalRouters ?? "—"}</strong><small>Parc de l'organisation</small></div>
