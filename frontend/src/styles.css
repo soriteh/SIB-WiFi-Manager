@@ -293,3 +293,17 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
 @keyframes maintenance-enter{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
 @media(max-width:560px){.maintenance-form-grid{grid-template-columns:1fr}.maintenance-description{grid-column:auto}.maintenance-job-head{flex-wrap:wrap}}
 @media(prefers-reduced-motion:reduce){.maintenance-job{animation:none}}
+
+.top-status{white-space:nowrap;transition:color .2s ease}
+.top-status.connection-checking i{background:#e6a94d;box-shadow:0 0 10px rgba(230,169,77,.45);animation:connection-pulse 1.4s ease-in-out infinite}
+.top-status.connection-online i{background:#35c58e;box-shadow:0 0 10px rgba(53,197,142,.35)}
+.top-status.connection-offline,.top-status.connection-unconfigured{color:#ff9b9b}
+.top-status.connection-offline i,.top-status.connection-unconfigured i{background:#ef6969;box-shadow:0 0 10px rgba(239,105,105,.4)}
+.notice-error{border-color:rgba(239,105,105,.28);background:rgba(90,25,35,.2)}
+.notice-error .notice-icon{color:#ff9292;background:rgba(239,105,105,.1)}
+.notice-error p{overflow-wrap:anywhere}
+.notice-error .secondary-button{margin-top:9px}
+.stat-value{overflow-wrap:anywhere}
+@keyframes connection-pulse{0%,100%{opacity:1}50%{opacity:.4}}
+@media(max-width:680px){.top-status{font-size:0}.top-status i{width:8px;height:8px;display:inline-block}.top-actions{gap:10px}}
+@media(prefers-reduced-motion:reduce){.top-status.connection-checking i{animation:none}}
