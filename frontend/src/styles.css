@@ -252,3 +252,15 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
 .network-alert-footnote{display:block;padding-top:10px;border-top:1px solid rgba(154,177,207,.08);font-size:8px;color:#728aa9;line-height:1.5}
 @keyframes network-alert-pulse{0%,100%{opacity:1}50%{opacity:.62}}
 @media(prefers-reduced-motion:reduce){.network-alert-icon.critical{animation:none}}
+
+.network-alert-card{padding:5px 0;border-top:1px solid rgba(154,177,207,.09)}
+.network-alert-card .network-alert-row{border-top:0;padding:9px 0}
+.network-alert-actions{display:grid;gap:8px;padding:4px 0 10px 41px}
+.network-alert-actions textarea{width:100%;min-height:48px;resize:vertical;border:1px solid rgba(113,150,190,.2);border-radius:8px;background:#08182a;color:#dce9f8;padding:9px;font:inherit;font-size:10px;outline:none}
+.network-alert-actions textarea:focus{border-color:rgba(66,151,235,.65);box-shadow:0 0 0 3px rgba(66,151,235,.08)}
+.network-alert-actions>div{display:flex;flex-wrap:wrap;gap:7px}
+.network-alert-actions button{font-size:9px;padding:7px 10px}
+.network-alert-comment{display:grid;gap:3px;margin:4px 0 7px 41px;padding:8px 10px;border-left:2px solid rgba(65,150,226,.35);background:rgba(8,24,42,.65);border-radius:0 6px 6px 0}
+.network-alert-comment small{font-size:8px;color:#7892b1}
+.network-alert-comment span{font-size:9px;color:#b7c9df;white-space:pre-wrap;overflow-wrap:anywhere}
+@media(max-width:560px){.network-alert-actions{padding-left:0}.network-alert-actions>div button{flex:1 1 auto}}
