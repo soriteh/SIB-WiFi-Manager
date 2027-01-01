@@ -90,7 +90,7 @@ app.post("/v1/routeros/read", async (req, res) => {
   }
 
   const { routerId, operation } = req.body || {};
-  if (typeof routerId !== "string" || !["hotspot.overview", "system.identity"].includes(operation)) {
+  if (typeof routerId !== "string" || !["hotspot.overview", "system.identity", "network.overview"].includes(operation)) {
     return res.status(400).json({ ok: false, error: "OPERATION_NOT_ALLOWED" });
   }
   const clientKey = req.ip || "unknown";
@@ -115,6 +115,35 @@ app.post("/v1/routeros/read", async (req, res) => {
       const data = await response.json();
       return Array.isArray(data) ? data : [];
     };
+
+    if (operation === "network.overview") {
+      const [interfacesRaw, addressesRaw, routesRaw] = await Promise.all([
+        read("interface"),
+        read("ip/address"),
+        read("ip/route")
+      ]);
+      return res.json({
+        ok: true, routerId, operation,
+        data: { network: {
+          interfaces: interfacesRaw.map(x => ({
+            name: x.name ?? null, type: x.type ?? null,
+            running: x.running === "true" || x.running === true,
+            disabled: x.disabled === "true" || x.disabled === true,
+            mtu: x.mtu ?? null, macAddress: x["mac-address"] ?? null,
+            rxByte: x["rx-byte"] ?? null, txByte: x["tx-byte"] ?? null,
+            rxPacket: x["rx-packet"] ?? null, txPacket: x["tx-packet"] ?? null
+          })),
+          addresses: addressesRaw.map(x => ({
+            address: x.address ?? null, interface: x.interface ?? null,
+            network: x.network ?? null, disabled: x.disabled === "true" || x.disabled === true
+          })),
+          routes: routesRaw.filter(x => x.active === "true" || x.active === true).slice(0, 50).map(x => ({
+            dstAddress: x["dst-address"] ?? null, gateway: x.gateway ?? null,
+            distance: x.distance ?? null, routingTable: x["routing-table"] ?? null
+          }))
+        }}
+      });
+    }
 
     if (operation === "system.identity") {
       const [identityRaw, resourceRaw, boardRaw] = await Promise.all([
