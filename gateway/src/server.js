@@ -129,7 +129,7 @@ app.post("/v1/routeros/read", async (req, res) => {
             name: x.name ?? null, type: x.type ?? null,
             running: x.running === "true" || x.running === true,
             disabled: x.disabled === "true" || x.disabled === true,
-            mtu: x.mtu ?? null, macAddress: x["mac-address"] ?? null,
+            mtu: x.mtu ?? null, speed: x.speed ?? x["rate"] ?? null, macAddress: x["mac-address"] ?? null,
             rxByte: x["rx-byte"] ?? null, txByte: x["tx-byte"] ?? null,
             rxPacket: x["rx-packet"] ?? null, txPacket: x["tx-packet"] ?? null
           })),
