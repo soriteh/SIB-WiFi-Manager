@@ -10,7 +10,8 @@ type Site = { id: string; client_id: string; name: string; address: string | nul
 type RouterRow = { id: string; client_id: string; site_id: string; display_name: string; model: string | null; routeros_version: string | null; serial_number: string | null; registered_at: string; created_at: string; subscription_status: string; tunnel_status: string; hotspot_status: string };
 type Wallet = { id: string; owner_user_id: string | null; owner_client_id: string | null; balance_credits: number };
 type TunnelStatus = { allocation?: { vpnAddress?: string; status?: string } | null; request?: { id?: string; status?: string; attemptCount?: number; lastErrorCode?: string | null; updatedAt?: string } | null };
-type RouterDiagnostics = {identity?:string|null;boardName?:string|null;version?:string|null;architecture?:string|null;uptime?:string|null;cpuLoad?:string|null;freeMemory?:string|null;totalMemory?:string|null;serialNumber?:string|null};\ntype RouterNetworkDiagnostics = {interfaces:Array<{name?:string|null;type?:string|null;running?:boolean;disabled?:boolean;mtu?:string|null;macAddress?:string|null;rxByte?:string|null;txByte?:string|null}>;addresses:Array<{address?:string|null;interface?:string|null;network?:string|null}>;routes:Array<{dstAddress?:string|null;gateway?:string|null;distance?:string|null;routingTable?:string|null}>};
+type RouterDiagnostics = {identity?:string|null;boardName?:string|null;version?:string|null;architecture?:string|null;uptime?:string|null;cpuLoad?:string|null;freeMemory?:string|null;totalMemory?:string|null;serialNumber?:string|null};
+type RouterNetworkDiagnostics = {interfaces:Array<{name?:string|null;type?:string|null;running?:boolean;disabled?:boolean;mtu?:string|null;macAddress?:string|null;rxByte?:string|null;txByte?:string|null}>;addresses:Array<{address?:string|null;interface?:string|null;network?:string|null}>;routes:Array<{dstAddress?:string|null;gateway?:string|null;distance?:string|null;routingTable?:string|null}>};
 type HotspotOverview = { profiles: Array<{ name?: string | null; rateLimit?: string | null }>; users: Array<{ name?: string | null; disabled?: boolean }>; activeSessions: Array<{ user?: string | null; uptime?: string | null; bytesIn?: string | number | null; bytesOut?: string | number | null }> };
 type HotspotHistory = { samples: Array<{ sampledAt: string; activeSessions: number; users: number; profiles: number; bytesIn: string | number; bytesOut: string | number }> };
 type ConnectivityHistory = { events: Array<{ id: number; state: "connected" | "disconnected" | "unknown"; reasonCode?: string | null; occurredAt: string }> };
@@ -81,7 +82,10 @@ export default function ManagementPage({ section }: { section: string }) {
   const [hotspotData, setHotspotData] = useState<Record<string, HotspotOverview>>({});
   const [routerDiagnostics,setRouterDiagnostics]=useState<Record<string,RouterDiagnostics>>({});
   const [diagnosticsLoadingId,setDiagnosticsLoadingId]=useState("");
-  const [diagnosticsErrors,setDiagnosticsErrors]=useState<Record<string,string>>({});\n  const [networkDiagnostics,setNetworkDiagnostics]=useState<Record<string,RouterNetworkDiagnostics>>({});\n  const [networkDiagnosticsLoadingId,setNetworkDiagnosticsLoadingId]=useState("");\n  const [networkDiagnosticsErrors,setNetworkDiagnosticsErrors]=useState<Record<string,string>>({});
+  const [diagnosticsErrors,setDiagnosticsErrors]=useState<Record<string,string>>({});
+  const [networkDiagnostics,setNetworkDiagnostics]=useState<Record<string,RouterNetworkDiagnostics>>({});
+  const [networkDiagnosticsLoadingId,setNetworkDiagnosticsLoadingId]=useState("");
+  const [networkDiagnosticsErrors,setNetworkDiagnosticsErrors]=useState<Record<string,string>>({});
   const [hotspotLoadingId, setHotspotLoadingId] = useState("");
   const [hotspotErrors, setHotspotErrors] = useState<Record<string, string>>({});
   const [hotspotUpdatedAt, setHotspotUpdatedAt] = useState<Record<string, number>>({});
