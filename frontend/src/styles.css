@@ -341,3 +341,11 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
 .router-edit-form button{grid-column:1/-1;justify-self:start}
 @media(max-width:480px){.router-edit-form{grid-template-columns:1fr}}
 @media(prefers-reduced-motion:reduce){.router-edit-form{animation:none}}
+
+.router-live-diagnostics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:10px 0;padding:12px;border:1px solid rgba(62,155,224,.2);border-radius:9px;background:rgba(10,35,60,.55);animation:maintenance-enter .25s ease both}
+.router-live-diagnostics>b{grid-column:1/-1;font-size:10px;color:#bcd8f2;margin-bottom:2px}
+.router-live-diagnostics>div{display:grid;gap:4px;min-width:0}
+.router-live-diagnostics span{font-size:8px;color:#829bb8}
+.router-live-diagnostics strong{font-size:9px;color:#d8e8f8;overflow-wrap:anywhere;font-weight:550}
+@media(max-width:560px){.router-live-diagnostics{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(prefers-reduced-motion:reduce){.router-live-diagnostics{animation:none}}
