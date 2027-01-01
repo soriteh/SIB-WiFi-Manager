@@ -307,3 +307,16 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
 @keyframes connection-pulse{0%,100%{opacity:1}50%{opacity:.4}}
 @media(max-width:680px){.top-status{font-size:0}.top-status i{width:8px;height:8px;display:inline-block}.top-actions{gap:10px}}
 @media(prefers-reduced-motion:reduce){.top-status.connection-checking i{animation:none}}
+
+.router-tools{display:grid;grid-template-columns:minmax(0,1fr) minmax(170px,230px);gap:9px;margin:0 0 12px}
+.router-search{display:flex;align-items:center;gap:8px;min-width:0;padding:0 11px;border:1px solid rgba(113,150,190,.2);border-radius:8px;background:#08182a;color:#8198b7}
+.router-search input{width:100%;min-width:0;padding:10px 0;border:0;outline:0;background:transparent;color:#dce9f8;font:inherit;font-size:10px}
+.router-tools select{min-width:0;border:1px solid rgba(113,150,190,.2);border-radius:8px;background:#08182a;color:#c5d5e9;padding:9px;font:inherit;font-size:10px}
+.router-search:focus-within,.router-tools select:focus{border-color:rgba(66,151,235,.65);box-shadow:0 0 0 3px rgba(66,151,235,.08)}
+.router-filter-bar{margin-bottom:12px}
+.router-data-row{transition:background .2s ease,border-color .2s ease}
+.router-data-row:hover{background:rgba(45,95,150,.07);border-color:rgba(76,148,220,.16)}
+.router-state span{display:inline-flex;align-items:center;gap:4px}
+.router-state span::before{content:"";width:5px;height:5px;border-radius:50%;background:#e5a94e}
+@media(max-width:620px){.router-tools{grid-template-columns:1fr}.router-filter-bar{align-items:flex-start;gap:8px;flex-direction:column}.router-filter-bar>div{width:100%;overflow-x:auto}}
+@media(prefers-reduced-motion:reduce){.router-data-row{transition:none}}
