@@ -369,3 +369,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
 .router-network-summary small{font-size:8px;color:#829bb8}
 .router-network-interface>span:last-child>b{font-size:9px;color:#8fd7b3}
 @media(max-width:560px){.router-network-summary{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+.router-network-rate{display:block;margin-top:3px;color:#7dd3fc!important;font-variant-numeric:tabular-nums}
+.router-network-diagnostics .router-network-interface{transition:background .2s ease,border-color .2s ease}
+.router-network-diagnostics .router-network-interface:hover{background:rgba(59,130,246,.06);border-color:rgba(96,165,250,.24)}
