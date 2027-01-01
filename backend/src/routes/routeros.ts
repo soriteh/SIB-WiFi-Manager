@@ -125,6 +125,25 @@ router.post("/routers/:routerId/tunnel/provision", requireAuth, async (req, res)
   return void res.status(202).json({ request: data, execution: "QUEUED_FOR_PRIVATE_WORKER" });
 });
 
+router.get("/routers/:routerId/connectivity/history", requireAuth, async (req, res) => {
+  const parsed = paramsSchema.safeParse(req.params);
+  if (!parsed.success) return void res.status(400).json({ error: "INVALID_ROUTER_ID" });
+  const daysValue = Number(req.query.days) || 30;
+  const days = Math.min(90, Math.max(1, daysValue));
+  const since = new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString();
+  const { data, error } = await req.supabaseUserClient!.rpc("get_router_connectivity_history", {
+    p_router_id: parsed.data.routerId, p_since: since, p_limit: 500,
+  });
+  if (error) {
+    const message = error.message || "";
+    if (message.includes("ROUTER_NOT_FOUND_OR_NOT_ACCESSIBLE")) return void res.status(404).json({ error: "ROUTER_NOT_FOUND" });
+    if (message.includes("ORGANIZATION_ACCESS_REQUIRED")) return void res.status(403).json({ error: "ORGANIZATION_ACCESS_REQUIRED" });
+    if (message.includes("AUTHENTICATION_REQUIRED")) return void res.status(401).json({ error: "AUTHENTICATION_REQUIRED" });
+    return void res.status(500).json({ error: "CONNECTIVITY_HISTORY_LOOKUP_FAILED" });
+  }
+  return void res.json(data);
+});
+
 router.get("/routers/:routerId/hotspot/history", requireAuth, async (req, res) => {
   const parsed = paramsSchema.safeParse(req.params);
   if (!parsed.success) return void res.status(400).json({ error: "INVALID_ROUTER_ID" });
