@@ -1,4 +1,4 @@
-export type RouterOsOperation = "hotspot.overview";
+export type RouterOsOperation = "hotspot.overview" | "system.identity";
 
 export interface RouterOsGatewayResult {
   ok: boolean;
@@ -8,6 +8,7 @@ export interface RouterOsGatewayResult {
     profiles?: unknown[];
     users?: unknown[];
     activeSessions?: unknown[];
+    system?: { identity?: string | null; boardName?: string | null; version?: string | null; architecture?: string | null; uptime?: string | null; cpuLoad?: string | null; freeMemory?: string | null; totalMemory?: string | null; serialNumber?: string | null };
   };
   error?: string;
 }
