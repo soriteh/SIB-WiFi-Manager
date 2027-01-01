@@ -204,3 +204,15 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
 .router-filter-bar button:hover{border-color:rgba(83,151,220,.35);color:#eaf1fb}
 .router-filter-bar button.active{background:#10345a;border-color:rgba(74,153,231,.38);color:#fff}
 @media(max-width:520px){.router-filter-bar{align-items:flex-start;flex-direction:column}.router-filter-bar>div{width:100%}.router-filter-bar button{flex:1;justify-content:center}}
+
+.connectivity-history-panel{margin:11px 0;padding:11px;border:1px solid rgba(83,151,220,.14);border-radius:9px;background:#09182a;animation:sib-enter-up .3s ease both}
+.connectivity-history-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
+.connectivity-history-head>b{font-size:10px;color:#a9c5e6}
+.connectivity-history-head .secondary-button{padding:6px 8px;font-size:9px}
+.connectivity-event{display:flex;align-items:flex-start;gap:9px;padding:8px 2px;border-top:1px solid rgba(154,177,207,.08)}
+.connectivity-event>i{width:7px;height:7px;flex:none;margin-top:4px;border-radius:50%;background:#e6a34b;box-shadow:0 0 8px rgba(230,163,75,.22)}
+.connectivity-event>i[data-state="connected"]{background:#28c58b;box-shadow:0 0 8px rgba(40,197,139,.25)}
+.connectivity-event>i[data-state="unknown"]{background:#8a9bb2}
+.connectivity-event>span{display:grid;gap:3px;min-width:0}
+.connectivity-event b{font-size:9px;color:#d9e7f8}
+.connectivity-event small,.connectivity-history-panel>small{font-size:8px;color:#7e95b4;line-height:1.5}
