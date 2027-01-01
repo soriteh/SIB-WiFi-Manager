@@ -320,3 +320,15 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
 .router-state span::before{content:"";width:5px;height:5px;border-radius:50%;background:#e5a94e}
 @media(max-width:620px){.router-tools{grid-template-columns:1fr}.router-filter-bar{align-items:flex-start;gap:8px;flex-direction:column}.router-filter-bar>div{width:100%;overflow-x:auto}}
 @media(prefers-reduced-motion:reduce){.router-data-row{transition:none}}
+
+.router-detail-toggle{margin:8px 0 2px}
+.router-detail-toggle button{padding:6px 9px;font-size:9px}
+.router-detail-panel{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin:9px 0 12px;padding:12px;border:1px solid rgba(93,145,199,.16);border-radius:9px;background:rgba(5,20,38,.55);animation:maintenance-enter .24s ease both}
+.router-detail-panel>div{display:grid;gap:4px;min-width:0}
+.router-detail-panel small{font-size:8px;color:#8098b6}
+.router-detail-panel b{font-size:9px;color:#d1e0f2;overflow-wrap:anywhere;font-weight:550}
+.router-detail-panel>div:first-child{grid-column:1/-1}
+.router-detail-panel>div:first-child b{font-family:ui-monospace,monospace;font-size:8px;color:#8fbde9}
+@media(max-width:650px){.router-detail-panel{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:390px){.router-detail-panel{grid-template-columns:1fr}}
+@media(prefers-reduced-motion:reduce){.router-detail-panel{animation:none}}
