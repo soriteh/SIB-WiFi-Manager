@@ -349,3 +349,16 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
 .router-live-diagnostics strong{font-size:9px;color:#d8e8f8;overflow-wrap:anywhere;font-weight:550}
 @media(max-width:560px){.router-live-diagnostics{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(prefers-reduced-motion:reduce){.router-live-diagnostics{animation:none}}
+
+.router-network-diagnostics{display:grid;gap:8px;margin:10px 0;padding:12px;border:1px solid rgba(62,155,224,.2);border-radius:9px;background:rgba(10,35,60,.5)}
+.router-network-diagnostics>b{font-size:10px;color:#bcd8f2;margin-top:4px}
+.router-network-interface,.router-network-line{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:7px 0;border-bottom:1px solid rgba(120,160,195,.12);min-width:0}
+.router-network-interface>span{display:grid;gap:3px;min-width:0}
+.router-network-interface>span:first-child{grid-template-columns:8px auto;align-items:center}
+.router-network-interface>span:first-child small{grid-column:2}
+.router-network-interface i{width:7px;height:7px;border-radius:50%;background:#d97706}
+.router-network-interface i[data-state="connected"]{background:#16a34a}
+.router-network-interface strong,.router-network-line strong{font-size:10px;color:#d8e8f8;overflow-wrap:anywhere}
+.router-network-interface small,.router-network-line small{font-size:9px;color:#829bb8;overflow-wrap:anywhere}
+.router-network-interface>span:last-child{text-align:right}
+@media(max-width:560px){.router-network-interface,.router-network-line{align-items:flex-start;flex-direction:column}.router-network-interface>span:last-child{text-align:left}}
