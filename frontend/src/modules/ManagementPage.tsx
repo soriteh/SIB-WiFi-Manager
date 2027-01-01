@@ -13,6 +13,7 @@ type HotspotOverview = { profiles: Array<{ name?: string | null; rateLimit?: str
 type HotspotHistory = { samples: Array<{ sampledAt: string; activeSessions: number; users: number; profiles: number; bytesIn: string | number; bytesOut: string | number }> };
 type ConnectivityHistory = { events: Array<{ id: number; state: "connected" | "disconnected" | "unknown"; reasonCode?: string | null; occurredAt: string }> };
 type NetworkOverview = { totalRouters: number; connectedRouters: number; attentionRouters: number; recentEvents: Array<{ id: number; routerId: string; routerName: string; state: "connected" | "disconnected" | "unknown"; reasonCode?: string | null; occurredAt: string }> };
+type NetworkAvailability = { windowHours: number; routers: Array<{ routerId: string; routerName: string; availabilityPercent: number | null; connectedSeconds: number; disconnectedSeconds: number | null; monitoredSeconds: number; observations: number }> };
 const byteCount = (value: string | number | null | undefined): bigint => {
   try { const parsed = BigInt(value ?? 0); return parsed >= 0n ? parsed : 0n; }
   catch { return 0n; }
@@ -77,17 +78,22 @@ export default function ManagementPage({ section }: { section: string }) {
   const [networkOverview, setNetworkOverview] = useState<NetworkOverview | null>(null);
   const [networkOverviewLoading, setNetworkOverviewLoading] = useState(false);
   const [networkOverviewError, setNetworkOverviewError] = useState("");
+  const [networkAvailability, setNetworkAvailability] = useState<NetworkAvailability | null>(null);
 
   useEffect(() => {
     if (section !== "Supervision réseau" || !db || !organizationId) return;
     let cancelled = false;
     setNetworkOverviewLoading(true);
     setNetworkOverviewError("");
-    void db.rpc("get_org_network_overview", { p_organization_id: organizationId, p_limit: 15 })
-      .then(({ data, error: overviewError }) => {
+    void Promise.all([
+      db.rpc("get_org_network_overview", { p_organization_id: organizationId, p_limit: 15 }),
+      db.rpc("get_org_network_availability", { p_organization_id: organizationId, p_hours: 24 }),
+    ])
+      .then(([overviewResult, availabilityResult]) => {
         if (cancelled) return;
-        if (overviewError) setNetworkOverviewError("Impossible de charger la supervision réseau.");
-        else setNetworkOverview(data as NetworkOverview);
+        if (overviewResult.error) setNetworkOverviewError("Impossible de charger la supervision réseau.");
+        else setNetworkOverview(overviewResult.data as NetworkOverview);
+        if (!availabilityResult.error) setNetworkAvailability(availabilityResult.data as NetworkAvailability);
       })
       .catch(() => { if (!cancelled) setNetworkOverviewError("Erreur de connexion à la supervision."); })
       .finally(() => { if (!cancelled) setNetworkOverviewLoading(false); });
@@ -455,6 +461,9 @@ export default function ManagementPage({ section }: { section: string }) {
         <div><span>Routeurs enregistrés</span><strong>{overview?.totalRouters ?? "—"}</strong><small>Parc de l'organisation</small></div>
         <div><span>Tunnels connectés</span><strong>{overview?.connectedRouters ?? "—"}</strong><small>Sessions VPN confirmées</small></div>
         <div><span>À vérifier</span><strong>{overview?.attentionRouters ?? "—"}</strong><small>Déconnectés ou sans tunnel actif</small></div>
+      </div>
+      <div className="data-panel"><div className="data-panel-head"><h2>Disponibilité VPN · 24 heures</h2><span>Calculée sur les événements enregistrés</span></div>
+        {networkAvailability?.routers.length ? networkAvailability.routers.map(item=><div className="availability-row" key={item.routerId}><div><b>{item.routerName}</b><small>{item.availabilityPercent === null ? "Historique insuffisant" : item.availabilityPercent.toLocaleString("fr-FR",{maximumFractionDigits:2}) + " % de disponibilité"} · {item.observations} transition(s)</small></div><div className="availability-meter"><div><i style={{width:(item.availabilityPercent ?? 0)+"%"}}/></div><strong>{item.availabilityPercent === null ? "—" : item.availabilityPercent.toLocaleString("fr-FR",{maximumFractionDigits:1})+" %"}</strong></div></div>) : <div className="empty-state">Les indicateurs apparaîtront après les premiers relevés de connexion.</div>}
       </div>
       <div className="data-panel"><div className="data-panel-head"><h2>Incidents et changements récents</h2><span>{overview?.recentEvents.length ?? 0} événement(s)</span></div>
         {networkOverviewLoading && <div className="network-loading"><span className="loading-dot"/> Actualisation des données réseau…</div>}
