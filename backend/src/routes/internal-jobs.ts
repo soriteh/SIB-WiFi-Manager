@@ -31,7 +31,7 @@ router.post("/hotspot-snapshots/run", async (req, res) => {
   if (error || !routers) return void res.status(500).json({ error: "HOTSPOT_ROUTER_LOOKUP_FAILED" });
 
   const summary = { eligible: routers.length, sampled: 0, skipped: 0, failed: 0 };
-  for (const routerRecord of routers as Array<{ id: string; organization_id: string }>) {
+  for (const routerRecord of routers as Array<{ id: string; organization_id: string; tunnel_status: string }>) {
     try {
       const { data: tunnel, error: tunnelError } = await admin
         .from("tunnel_sessions")
@@ -53,6 +53,14 @@ router.post("/hotspot-snapshots/run", async (req, res) => {
         p_reason_code: connectivityState === "connected" ? null : (!tunnel ? "TUNNEL_SESSION_MISSING" : tunnel.revoked_at ? "TUNNEL_REVOKED" : "TUNNEL_NOT_CONNECTED"),
       });
       if (stateError) summary.failed += 1;
+      const { error: alertError } = await admin.rpc("sync_router_connectivity_alert", {
+        p_organization_id: routerRecord.organization_id,
+        p_router_id: routerRecord.id,
+        p_state: connectivityState,
+        p_reason_code: connectivityState === "connected" ? null : (!tunnel ? "TUNNEL_SESSION_MISSING" : tunnel.revoked_at ? "TUNNEL_REVOKED" : "TUNNEL_NOT_CONNECTED"),
+        p_threshold_minutes: 10,
+      });
+      if (alertError) summary.failed += 1;
       if (connectivityState !== "connected") {
         summary.skipped += 1;
         continue;
