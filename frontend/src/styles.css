@@ -385,3 +385,14 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
 .network-alert-status{font-size:8px;padding:4px 7px;border-radius:20px;color:#a8bcd2;background:rgba(148,163,184,.1)}
 .network-alert-head-actions .secondary-button{font-size:9px;padding:7px 9px}
 @media(max-width:620px){.network-alert-head-actions{justify-content:flex-start;width:100%}.network-alert-head-actions select{flex:1}}
+
+.router-alert-settings{display:grid;gap:10px;margin:12px 0;padding:13px;border:1px solid rgba(56,189,248,.2);border-radius:10px;background:rgba(8,28,48,.55);animation:maintenance-enter .2s ease both}
+.router-alert-settings-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.router-alert-settings-head>b{font-size:10px;color:#cfe5fa}
+.router-alert-settings-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.router-alert-settings-grid label{display:grid;gap:5px;font-size:9px;color:#91a9c3}
+.router-alert-settings-grid input{width:100%;min-width:0;padding:8px;border:1px solid rgba(120,160,195,.22);border-radius:6px;background:#071a2d;color:#e1efff;font-size:11px}
+.router-alert-toggle{display:flex;align-items:center;gap:7px;font-size:10px;color:#c5d8eb}
+.router-alert-settings>small{font-size:8px;color:#819bb6}
+@media(max-width:560px){.router-alert-settings-grid{grid-template-columns:1fr}}
+@media(prefers-reduced-motion:reduce){.router-alert-settings{animation:none}}
