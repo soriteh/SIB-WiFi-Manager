@@ -549,7 +549,8 @@ export default function ManagementPage({ section }: { section: string }) {
               if(rxDelta<0n||txDelta<0n)continue;
               nextRates[name]={name,rxMbps:Number(rxDelta)*8/elapsedSeconds/1_000_000,txMbps:Number(txDelta)*8/elapsedSeconds/1_000_000,sampledAt};
             }
-            setNetworkInterfaceRates(current=>({...current,[routerId]:nextRates}));\n            setNetworkRateHistory(current=>({...current,[routerId]:Object.fromEntries(Object.entries(nextRates).map(([name,rate])=>[name,[...(current[routerId]?.[name]??[]),rate].slice(-20)]))}));
+            setNetworkInterfaceRates(current=>({...current,[routerId]:nextRates}));
+            setNetworkRateHistory(current=>({...current,[routerId]:Object.fromEntries(Object.entries(nextRates).map(([name,rate])=>[name,[...(current[routerId]?.[name]??[]),rate].slice(-20)]))}));
           }
         }
         return {...previous,[routerId]:{sampledAt,interfaces:payload.network!.interfaces}};
