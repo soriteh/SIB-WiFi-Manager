@@ -53,14 +53,25 @@ router.post("/hotspot-snapshots/run", async (req, res) => {
         p_reason_code: connectivityState === "connected" ? null : (!tunnel ? "TUNNEL_SESSION_MISSING" : tunnel.revoked_at ? "TUNNEL_REVOKED" : "TUNNEL_NOT_CONNECTED"),
       });
       if (stateError) summary.failed += 1;
-      const { error: alertError } = await admin.rpc("sync_router_connectivity_alert", {
-        p_organization_id: routerRecord.organization_id,
-        p_router_id: routerRecord.id,
-        p_state: connectivityState,
-        p_reason_code: connectivityState === "connected" ? null : (!tunnel ? "TUNNEL_SESSION_MISSING" : tunnel.revoked_at ? "TUNNEL_REVOKED" : "TUNNEL_NOT_CONNECTED"),
-        p_threshold_minutes: 10,
-      });
-      if (alertError) summary.failed += 1;
+      const { data: alertSettings, error: settingsError } = await admin
+        .from("router_alert_settings")
+        .select("disconnect_warning_minutes,disconnect_critical_minutes,enabled")
+        .eq("router_id", routerRecord.id)
+        .eq("organization_id", routerRecord.organization_id)
+        .maybeSingle();
+      if (settingsError) {
+        summary.failed += 1;
+      } else if (connectivityState === "connected" || alertSettings?.enabled !== false) {
+        const { error: alertError } = await admin.rpc("sync_router_connectivity_alert", {
+          p_organization_id: routerRecord.organization_id,
+          p_router_id: routerRecord.id,
+          p_state: connectivityState,
+          p_reason_code: connectivityState === "connected" ? null : (!tunnel ? "TUNNEL_SESSION_MISSING" : tunnel.revoked_at ? "TUNNEL_REVOKED" : "TUNNEL_NOT_CONNECTED"),
+          p_threshold_minutes: alertSettings?.disconnect_warning_minutes ?? 10,
+          p_critical_threshold_minutes: alertSettings?.disconnect_critical_minutes ?? 60,
+        });
+        if (alertError) summary.failed += 1;
+      }
       if (connectivityState !== "connected") {
         summary.skipped += 1;
         continue;
