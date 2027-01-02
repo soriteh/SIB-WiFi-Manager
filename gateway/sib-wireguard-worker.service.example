@@ -1,0 +1,25 @@
+[Unit]
+Description=SIB WiFi Manager private WireGuard provisioning worker
+After=network-online.target wg-quick@wg0.service
+Wants=network-online.target
+Requires=wg-quick@wg0.service
+
+[Service]
+Type=simple
+User=root
+Group=root
+WorkingDirectory=/opt/sib-wifi-manager/gateway
+EnvironmentFile=/opt/sib-wifi-manager/gateway/.env
+Environment=NODE_ENV=production
+ExecStart=/usr/bin/node /opt/sib-wifi-manager/gateway/src/provisioning-worker.js
+Restart=always
+RestartSec=5
+UMask=0077
+NoNewPrivileges=true
+ProtectHome=true
+ProtectSystem=full
+ReadWritePaths=/etc/wireguard/sib-peer-keys /etc/wireguard/sib-peers /var/lib/sib-wifi-manager
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target
