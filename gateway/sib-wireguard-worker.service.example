@@ -18,7 +18,7 @@ UMask=0077
 NoNewPrivileges=true
 ProtectHome=true
 ProtectSystem=full
-ReadWritePaths=/etc/wireguard/sib-peer-keys /etc/wireguard/sib-peers /var/lib/sib-wifi-manager
+ReadWritePaths=/etc/wireguard/wg0.conf /etc/wireguard/sib-peer-keys /etc/wireguard/sib-peers /var/lib/sib-wifi-manager
 PrivateTmp=true
 
 [Install]
