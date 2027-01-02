@@ -153,7 +153,7 @@ export default function ManagementPage({ section }: { section: string }) {
   const [installLanCidr,setInstallLanCidr]=useState("10.20.0.1/24");
   const [installDns,setInstallDns]=useState("1.1.1.1, 8.8.8.8");
   const [installPrepared,setInstallPrepared]=useState(false);
-  const [installPreflight,setInstallPreflight]=useState<{system:Record<string,unknown>|null;network:{interfaces:Array<{name?:string|null;type?:string|null;running?:boolean;disabled?:boolean}>;addresses:Array<{address?:string|null;interface?:string|null;disabled?:boolean}>;routes:Array<{dstAddress?:string|null;gateway?:string|null;distance?:string|null}>}|null>(null);
+  const [installPreflight,setInstallPreflight]=useState<{system:Record<string,unknown>|null;network:{interfaces:Array<{name?:string|null;type?:string|null;running?:boolean;disabled?:boolean}>;addresses:Array<{address?:string|null;interface?:string|null;disabled?:boolean}>;routes:Array<{dstAddress?:string|null;gateway?:string|null;distance?:string|null}>}}|null>(null);
   const [installPreflightBusy,setInstallPreflightBusy]=useState(false);
   const [installPreflightError,setInstallPreflightError]=useState("");
 
