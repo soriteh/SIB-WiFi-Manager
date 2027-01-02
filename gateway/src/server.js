@@ -92,7 +92,7 @@ app.post("/v1/routeros/read", async (req, res) => {
   }
 
   const { routerId, operation } = req.body || {};
-  if (typeof routerId !== "string" || !["hotspot.overview", "system.identity", "network.overview"].includes(operation)) {
+  if (typeof routerId !== "string" || !["hotspot.overview", "system.identity", "network.overview", "installation.preflight"].includes(operation)) {
     return res.status(400).json({ ok: false, error: "OPERATION_NOT_ALLOWED" });
   }
   const clientKey = req.ip || "unknown";
@@ -136,6 +136,41 @@ app.post("/v1/routeros/read", async (req, res) => {
             rxPacket: x["rx-packet"] ?? null, txPacket: x["tx-packet"] ?? null
           })),
           addresses: addressesRaw.map(x => ({
+            address: x.address ?? null, interface: x.interface ?? null,
+            network: x.network ?? null, disabled: x.disabled === "true" || x.disabled === true
+          })),
+          routes: routesRaw.filter(x => x.active === "true" || x.active === true).slice(0, 50).map(x => ({
+            dstAddress: x["dst-address"] ?? null, gateway: x.gateway ?? null,
+            distance: x.distance ?? null, routingTable: x["routing-table"] ?? null
+          }))
+        }}
+      });
+    }
+
+    if (operation === "installation.preflight") {
+      const [identityRaw, resourceRaw, boardRaw, interfacesRaw, addressesRaw, routesRaw] = await Promise.all([
+        read("system/identity"), read("system/resource"), read("system/routerboard"),
+        read("interface"), read("ip/address"), read("ip/route")
+      ]);
+      const identity = identityRaw[0] || {};
+      const resource = resourceRaw[0] || {};
+      const board = boardRaw[0] || {};
+      return res.json({
+        ok: true, routerId, operation,
+        data: { system: {
+          identity: identity.name ?? null,
+          boardName: board["model"] ?? board["board-name"] ?? null,
+          version: resource.version ?? null,
+          architecture: resource["architecture-name"] ?? null,
+          serialNumber: board["serial-number"] ?? null
+        }, network: {
+          interfaces: interfacesRaw.slice(0, 100).map(x => ({
+            name: x.name ?? null, type: x.type ?? null,
+            running: x.running === "true" || x.running === true,
+            disabled: x.disabled === "true" || x.disabled === true,
+            mtu: x.mtu ?? null, macAddress: x["mac-address"] ?? null
+          })),
+          addresses: addressesRaw.slice(0, 200).map(x => ({
             address: x.address ?? null, interface: x.interface ?? null,
             network: x.network ?? null, disabled: x.disabled === "true" || x.disabled === true
           })),
