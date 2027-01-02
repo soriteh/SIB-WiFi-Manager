@@ -137,8 +137,8 @@ while (!stopping) {
         maxBuffer: 1024 * 1024
       });
       const handshakesByAddress = new Map();
-      for (const line of stdout.trim().split("\\n").slice(1)) {
-        const fields = line.split("\\t");
+      for (const line of stdout.trim().split("\n").slice(1)) {
+        const fields = line.split("\t");
         if (fields.length < 6) continue;
         const allowed = fields[4].split(",").map(value => value.trim());
         const epoch = Number(fields[5]);
