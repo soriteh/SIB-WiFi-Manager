@@ -157,6 +157,26 @@ router.get("/routers/:routerId/connectivity/history", requireAuth, async (req, r
   return void res.json(data);
 });
 
+router.get("/routers/:routerId/hotspot/session-history", requireAuth, async (req, res) => {
+  const parsed = paramsSchema.safeParse(req.params);
+  if (!parsed.success) return void res.status(400).json({ error: "INVALID_ROUTER_ID" });
+  const days = Math.min(30, Math.max(1, Number(req.query.days) || 7));
+  const since = new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString();
+  const requested = Number(req.query.limit) || 500;
+  const limit = Number.isInteger(requested) ? Math.min(1000, Math.max(1, requested)) : 500;
+  const { data, error } = await req.supabaseUserClient!.rpc("get_router_hotspot_session_history", {
+    p_router_id: parsed.data.routerId, p_since: since, p_limit: limit,
+  });
+  if (error) {
+    const message = error.message || "";
+    if (message.includes("ROUTER_NOT_FOUND_OR_NOT_ACCESSIBLE")) return void res.status(404).json({ error: "ROUTER_NOT_FOUND" });
+    if (message.includes("ORGANIZATION_ACCESS_REQUIRED")) return void res.status(403).json({ error: "ORGANIZATION_ACCESS_REQUIRED" });
+    if (message.includes("AUTHENTICATION_REQUIRED")) return void res.status(401).json({ error: "AUTHENTICATION_REQUIRED" });
+    return void res.status(500).json({ error: "HOTSPOT_SESSION_HISTORY_LOOKUP_FAILED" });
+  }
+  return void res.json(data);
+});
+
 router.get("/routers/:routerId/hotspot/history", requireAuth, async (req, res) => {
   const parsed = paramsSchema.safeParse(req.params);
   if (!parsed.success) return void res.status(400).json({ error: "INVALID_ROUTER_ID" });
@@ -261,7 +281,7 @@ router.get("/routers/:routerId/hotspot/overview", requireAuth, async (req, res) 
     const data = (result.data ?? {}) as {
       profiles?: unknown[];
       users?: unknown[];
-      activeSessions?: Array<{ bytesIn?: string | number | null; bytesOut?: string | number | null }>;
+      activeSessions?: Array<{ user?: string|null; address?:string|null; macAddress?:string|null; uptime?:string|null; bytesIn?: string | number | null; bytesOut?: string | number | null }>;
     };
     const sessions = Array.isArray(data.activeSessions) ? data.activeSessions : [];
     const toBytes = (value: string | number | null | undefined) => {
@@ -283,6 +303,11 @@ router.get("/routers/:routerId/hotspot/overview", requireAuth, async (req, res) 
       p_bytes_out: bytesOut.toString(),
     });
     if (snapshotError) console.warn("HOTSPOT_SNAPSHOT_WRITE_FAILED", snapshotError.code ?? "UNKNOWN");
+    const { error: sessionSampleError } = await db.rpc("record_router_hotspot_session_samples", {
+      p_router_id: parsed.data.routerId,
+      p_sessions: sessions,
+    });
+    if (sessionSampleError) console.warn("HOTSPOT_SESSION_SAMPLE_WRITE_FAILED", sessionSampleError.code ?? "UNKNOWN");
     return void res.json({ routerId: parsed.data.routerId, readOnly: true, data });
   } catch (cause) {
     const code = cause instanceof Error ? cause.message : "ROUTEROS_GATEWAY_REQUEST_FAILED";
