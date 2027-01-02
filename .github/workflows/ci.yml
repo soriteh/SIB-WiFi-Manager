@@ -43,5 +43,7 @@ jobs:
         run: bash gateway/scripts/test-routeros-wireguard-rsc.sh
       - name: Check private provisioning worker syntax
         run: node --check gateway/src/provisioning-worker.js
+      - name: Check private RouterOS gateway syntax
+        run: node --check gateway/src/server.js
       - name: Test WireGuard handshake dump parser
         run: node gateway/scripts/test-wireguard-handshake-parser.mjs
