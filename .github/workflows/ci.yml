@@ -41,3 +41,5 @@ jobs:
         run: bash gateway/scripts/test-provision-wireguard-validation.sh
       - name: Test RouterOS v7 WireGuard script generation
         run: bash gateway/scripts/test-routeros-wireguard-rsc.sh
+      - name: Check private provisioning worker syntax
+        run: node --check gateway/src/provisioning-worker.js
