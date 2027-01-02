@@ -127,6 +127,41 @@ while (!stopping) {
         console.error(`Provisioning failed for router ${job.router_id}: ${code}`);
       }
     }
+
+    // A peer is only marked connected after a recent handshake is observed
+    // on the live WireGuard interface for its exact reserved /32 address.
+    const candidates = await rpc("list_router_wireguard_handshake_candidates", {});
+    if (Array.isArray(candidates) && candidates.length) {
+      const { stdout } = await execFileAsync("wg", ["show", wgInterface, "dump"], {
+        timeout: 10000,
+        maxBuffer: 1024 * 1024
+      });
+      const handshakesByAddress = new Map();
+      for (const line of stdout.trim().split("\\n").slice(1)) {
+        const fields = line.split("\\t");
+        if (fields.length < 6) continue;
+        const allowed = fields[4].split(",").map(value => value.trim());
+        const epoch = Number(fields[5]);
+        if (!Number.isSafeInteger(epoch) || epoch <= 0) continue;
+        for (const cidr of allowed) {
+          const address = cidr.split("/")[0];
+          if (/^10\\.80\\.0\\.(?:[2-9]|[1-9][0-9]|1[0-9]{2}|2[0-4][0-9]|25[0-4])$/.test(address)) {
+            handshakesByAddress.set(address, Math.max(handshakesByAddress.get(address) || 0, epoch));
+          }
+        }
+      }
+      for (const candidate of candidates) {
+        const epoch = handshakesByAddress.get(candidate.vpn_address);
+        if (!epoch) continue;
+        const confirmed = await rpc("record_router_wireguard_handshake", {
+          p_request_id: candidate.request_id,
+          p_handshake_epoch: epoch
+        });
+        if (confirmed === true) {
+          console.log(`WireGuard handshake confirmed for router ${candidate.router_id}`);
+        }
+      }
+    }
   } catch (error) {
     console.error(`Worker polling error: ${error.message}`);
   }
