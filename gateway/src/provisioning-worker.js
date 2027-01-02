@@ -65,7 +65,12 @@ async function processJob(job) {
 
   // Resume safely if the peer was created but the worker lost its lease before
   // recording completion. Never overwrite an existing private key or peer.
-  if (!(await exists(privateFile)) || !(await exists(peerFile))) {
+  const privateExists = await exists(privateFile);
+  const peerExists = await exists(peerFile);
+  if (privateExists !== peerExists) {
+    throw new Error("PARTIAL_EXISTING_WIREGUARD_PEER_STATE");
+  }
+  if (!privateExists) {
     await execFileAsync("bash", [provisionScript, slug, vpnIp], {
       env: { ...process.env, WG_INTERFACE: wgInterface, WG_SERVER_ENDPOINT: endpoint, KEY_DIR: keyDir, PEER_DIR: peerDir },
       timeout: 30000,
