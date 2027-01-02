@@ -661,7 +661,7 @@ export default function ManagementPage({ section }: { section: string }) {
         const historyPayload = await historyResponse.json() as HotspotHistory;
         setHotspotHistory(previous => ({ ...previous, [routerId]: historyPayload }));
         setHotspotHistoryErrors(previous => ({ ...previous, [routerId]: "" }));
-        const sessionHistoryResponse=await fetch(apiBase.replace(/\\/$/,"")+"/api/v1/routers/"+routerId+"/hotspot/session-history?days=7&limit=500",{
+        const sessionHistoryResponse=await fetch(apiBase.replace(/\/$/,""))+"/api/v1/routers/"+routerId+"/hotspot/session-history?days=7&limit=500",{
           headers:{Authorization:"Bearer "+token},signal:AbortSignal.timeout(8000),
         });
         if(!sessionHistoryResponse.ok)throw new Error("Historique individuel indisponible.");
