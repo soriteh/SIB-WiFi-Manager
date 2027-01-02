@@ -248,6 +248,36 @@ router.get("/routers/:routerId/hotspot/history", requireAuth, async (req, res) =
   return void res.json(data);
 });
 
+
+// Read-only installation preflight: collect RouterOS identity and network facts.
+// This endpoint never applies configuration changes.
+router.get("/routers/:routerId/installation/preflight", requireAuth, async (req, res) => {
+  const parsed = paramsSchema.safeParse(req.params);
+  if (!parsed.success) return void res.status(400).json({ error: "INVALID_ROUTER_ID" });
+  const db = req.supabaseUserClient!;
+  const { data: routerRecord, error } = await db.from("routers")
+    .select("id,tunnel_status").eq("id", parsed.data.routerId).maybeSingle();
+  if (error) return void res.status(500).json({ error: "ROUTER_LOOKUP_FAILED" });
+  if (!routerRecord) return void res.status(404).json({ error: "ROUTER_NOT_FOUND" });
+  if (routerRecord.tunnel_status !== "connected") return void res.status(409).json({ error: "ROUTER_TUNNEL_NOT_CONNECTED" });
+  const { data: tunnel, error: tunnelError } = await db.from("tunnel_sessions")
+    .select("status,revoked_at").eq("router_id", parsed.data.routerId)
+    .order("generated_at", { ascending: false }).limit(1).maybeSingle();
+  if (tunnelError) return void res.status(500).json({ error: "TUNNEL_STATUS_LOOKUP_FAILED" });
+  if (!tunnel || tunnel.status !== "connected" || tunnel.revoked_at) {
+    return void res.status(409).json({ error: "ROUTER_TUNNEL_NOT_CONNECTED" });
+  }
+  try {
+    const result = await executeRouterOsRead(parsed.data.routerId, "installation.preflight");
+    const data = result.data as { system?: unknown; network?: unknown } | undefined;
+    return void res.json({ routerId: parsed.data.routerId, readOnly: true, system: data?.system ?? null, network: data?.network ?? null, checkedAt: new Date().toISOString() });
+  } catch (cause) {
+    const code = cause instanceof Error ? cause.message : "ROUTEROS_GATEWAY_REQUEST_FAILED";
+    const status = code === "ROUTEROS_GATEWAY_NOT_CONFIGURED" ? 503 : code === "ROUTEROS_GATEWAY_ROUTER_UNAVAILABLE" ? 404 : 502;
+    return void res.status(status).json({ error: code });
+  }
+});
+
 // Read-only system diagnostics. No RouterOS configuration is changed.
 router.get("/routers/:routerId/system/diagnostics", requireAuth, async (req, res) => {
   const parsed = paramsSchema.safeParse(req.params);
