@@ -2,6 +2,7 @@ import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { mkdir, access } from "node:fs/promises";
 import path from "node:path";
+import { parseWireGuardHandshakeDump } from "./wireguard-handshake.js";
 
 const execFileAsync = promisify(execFile);
 const supabaseUrl = (process.env.SUPABASE_URL || "").replace(/\/$/, "");
@@ -136,20 +137,7 @@ while (!stopping) {
         timeout: 10000,
         maxBuffer: 1024 * 1024
       });
-      const handshakesByAddress = new Map();
-      for (const line of stdout.trim().split("\n").slice(1)) {
-        const fields = line.split("\t");
-        if (fields.length < 6) continue;
-        const allowed = fields[4].split(",").map(value => value.trim());
-        const epoch = Number(fields[5]);
-        if (!Number.isSafeInteger(epoch) || epoch <= 0) continue;
-        for (const cidr of allowed) {
-          const address = cidr.split("/")[0];
-          if (/^10\.80\.0\.(?:[2-9]|[1-9][0-9]|1[0-9]{2}|2[0-4][0-9]|25[0-4])$/.test(address)) {
-            handshakesByAddress.set(address, Math.max(handshakesByAddress.get(address) || 0, epoch));
-          }
-        }
-      }
+      const handshakesByAddress = parseWireGuardHandshakeDump(stdout);
       for (const candidate of candidates) {
         const epoch = handshakesByAddress.get(candidate.vpn_address);
         if (!epoch) continue;
