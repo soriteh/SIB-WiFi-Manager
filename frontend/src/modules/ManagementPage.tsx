@@ -125,6 +125,7 @@ export default function ManagementPage({ section }: { section: string }) {
   const [networkAlertsError, setNetworkAlertsError] = useState("");
   const [alertNotes, setAlertNotes] = useState<Record<number,string>>({});
   const [alertActionId, setAlertActionId] = useState<number | null>(null);
+  const [alertAssignees,setAlertAssignees]=useState<Record<number,string>>({});
   const [maintenanceJobs,setMaintenanceJobs]=useState<MaintenanceJob[]>([]);
   const [maintenanceTitle,setMaintenanceTitle]=useState("");
   const [maintenanceRouterId,setMaintenanceRouterId]=useState("");
@@ -453,9 +454,11 @@ export default function ManagementPage({ section }: { section: string }) {
     return () => window.clearInterval(interval);
   }, [section, routers, refreshTunnelStatuses]);
 
-  async function updateNetworkAlert(alertId: number, action: "start" | "comment" | "resolve") {
+  async function updateNetworkAlert(alertId: number, action: "assign" | "start" | "comment" | "resolve") {
     if (!db || !organizationId || alertActionId !== null) return;
     const note = (alertNotes[alertId] ?? "").trim();
+    const assignee = alertAssignees[alertId] ?? "";
+    if (action === "assign" && !assignee) { setNetworkAlertsError("Sélectionnez un technicien avant l’affectation."); return; }
     if ((action === "comment" || action === "resolve") && note.length < (action === "resolve" ? 3 : 1)) {
       setNetworkAlertsError(action === "resolve" ? "Ajoutez une note de résolution (3 caractères minimum)." : "Saisissez un commentaire.");
       return;
@@ -465,7 +468,7 @@ export default function ManagementPage({ section }: { section: string }) {
     try {
       const { error: actionError } = await db.rpc("update_router_network_alert", {
         p_organization_id: organizationId, p_alert_id: alertId, p_action: action,
-        p_assigned_to: null, p_note: note || null,
+        p_assigned_to: action === "assign" ? assignee : null, p_note: note || null,
       });
       if (actionError) throw actionError;
       const { data, error: refreshError } = await db.rpc("get_org_network_alerts", {
@@ -817,7 +820,7 @@ export default function ManagementPage({ section }: { section: string }) {
         {networkAlerts.length ? networkAlerts.map(alert=><div className="network-alert-card" key={alert.id}>
           <div className="network-alert-row"><div className={alert.severity === "critical" ? "network-alert-icon critical" : "network-alert-icon"}><Activity size={15}/></div><div className="network-alert-copy"><b>{alert.routerName}</b><small>{alert.type==="interface_saturation"?"Saturation de l’interface détectée":"VPN indisponible"} depuis le {new Date(alert.openedAt).toLocaleString("fr-FR")} · {alert.reasonCode?.replaceAll("_"," ") ?? alert.type}</small><small>Suivi : {({new:"Nouveau",assigned:"Affecté",in_progress:"En intervention",resolved:"Résolu"} as Record<string,string>)[alert.workflowStatus] ?? "Nouveau"}{alert.assignedTo ? " · Technicien affecté" : ""}</small></div><span className={alert.severity === "critical" ? "alert-severity critical" : "alert-severity"}>{alert.severity === "critical" ? "Critique" : "Avertissement"}</span><span className="network-alert-status">{alert.status==="resolved"?"Résolue":"Ouverte"}</span></div>
           {alert.comments?.map(comment=><div className="network-alert-comment" key={comment.id}><small>{new Date(comment.createdAt).toLocaleString("fr-FR")}</small><span>{comment.body}</span></div>)}
-          {alert.status==="open"&&<div className="network-alert-actions"><textarea rows={2} value={alertNotes[alert.id] ?? ""} onChange={event=>setAlertNotes(previous=>({...previous,[alert.id]:event.target.value}))} placeholder="Commentaire ou note de résolution…"/><div><button type="button" className="secondary-button" disabled={alertActionId!==null} onClick={()=>void updateNetworkAlert(alert.id,"start")}>Prendre en charge</button><button type="button" className="secondary-button" disabled={alertActionId!==null} onClick={()=>void updateNetworkAlert(alert.id,"comment")}>Ajouter une note</button><button type="button" className="primary-button" disabled={alertActionId!==null} onClick={()=>void updateNetworkAlert(alert.id,"resolve")}>{alertActionId===alert.id?"Enregistrement…":"Résoudre"}</button></div></div>}
+          {alert.status==="open"&&<div className="network-alert-actions">{["super_admin","organization_admin"].includes(role)&&<div className="network-alert-assignment"><label htmlFor={`alert-assignee-${alert.id}`}>Technicien responsable</label><select id={`alert-assignee-${alert.id}`} value={alertAssignees[alert.id]??alert.assignedTo??""} onChange={event=>setAlertAssignees(previous=>({...previous,[alert.id]:event.target.value}))}><option value="">Choisir un technicien…</option>{technicianProfiles.map(person=><option key={person.id} value={person.id}>{person.full_name?.trim()||"Technicien"}{person.id===userId?" (vous)":""}</option>)}</select><button type="button" className="secondary-button" disabled={alertActionId!==null||!technicianProfiles.length} onClick={()=>void updateNetworkAlert(alert.id,"assign")}>Affecter</button></div>}<textarea rows={2} value={alertNotes[alert.id] ?? ""} onChange={event=>setAlertNotes(previous=>({...previous,[alert.id]:event.target.value}))} placeholder="Commentaire ou note de résolution…"/><div><button type="button" className="secondary-button" disabled={alertActionId!==null} onClick={()=>void updateNetworkAlert(alert.id,"start")}>Prendre en charge</button><button type="button" className="secondary-button" disabled={alertActionId!==null} onClick={()=>void updateNetworkAlert(alert.id,"comment")}>Ajouter une note</button><button type="button" className="primary-button" disabled={alertActionId!==null} onClick={()=>void updateNetworkAlert(alert.id,"resolve")}>{alertActionId===alert.id?"Enregistrement…":"Résoudre"}</button></div></div>}
         </div>) : <div className="network-alert-empty"><Activity size={16}/><span>Aucune coupure prolongée détectée.</span></div>}
         <small className="network-alert-footnote">Les alertes de déconnexion utilisent les seuils configurés pour chaque routeur. Les alertes de saturation nécessitent une interface et une capacité de référence configurées.</small>
       </div>
