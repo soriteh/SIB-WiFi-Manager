@@ -145,7 +145,7 @@ while (!stopping) {
         if (!Number.isSafeInteger(epoch) || epoch <= 0) continue;
         for (const cidr of allowed) {
           const address = cidr.split("/")[0];
-          if (/^10\\.80\\.0\\.(?:[2-9]|[1-9][0-9]|1[0-9]{2}|2[0-4][0-9]|25[0-4])$/.test(address)) {
+          if (/^10\.80\.0\.(?:[2-9]|[1-9][0-9]|1[0-9]{2}|2[0-4][0-9]|25[0-4])$/.test(address)) {
             handshakesByAddress.set(address, Math.max(handshakesByAddress.get(address) || 0, epoch));
           }
         }
