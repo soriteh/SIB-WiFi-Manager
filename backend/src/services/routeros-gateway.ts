@@ -1,4 +1,4 @@
-export type RouterOsOperation = "hotspot.overview" | "system.identity" | "network.overview";
+export type RouterOsOperation = "hotspot.overview" | "system.identity" | "network.overview" | "installation.preflight";
 
 export interface RouterOsGatewayResult {
   ok: boolean;
