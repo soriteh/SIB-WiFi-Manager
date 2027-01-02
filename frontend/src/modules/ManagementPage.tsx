@@ -596,8 +596,7 @@ export default function ManagementPage({ section }: { section: string }) {
     }));
     const columns=Object.keys(rows[0]??{routeur:"",client:"",site:"",modele:"",version_routeros:"",numero_serie:"",abonnement:"",expiration_abonnement:"",vpn:"",hotspot:"",adresse_vpn:"",enregistre_le:""});
     const escape=(value:unknown)=>'"'+String(value??"").replaceAll('"','""')+'"';
-    const csv="\\uFEFF"+[columns.map(escape).join(";"),...rows.map(row=>columns.map(key=>escape((row as Record<string,unknown>)[key])).join(";"))].join("\\r\
-");
+    const csv = "\uFEFF" + [columns.map(escape).join(";"), ...rows.map(row => columns.map(key => escape((row as Record<string, unknown>)[key])).join(";"))].join("\r\n");
     const blob=new Blob([csv],{type:"text/csv;charset=utf-8;"});
     const url=URL.createObjectURL(blob);
     const link=document.createElement("a");
