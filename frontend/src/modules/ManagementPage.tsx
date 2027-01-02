@@ -162,6 +162,36 @@ export default function ManagementPage({ section }: { section: string }) {
     return () => { cancelled = true; };
   }, [section, organizationId, db, networkAlertFilter]);
 
+  useEffect(() => {
+    if (section !== "Supervision réseau" || !db || !organizationId) return;
+    let cancelled = false;
+    let refreshing = false;
+    const refreshVisibleAlerts = async () => {
+      if (cancelled || refreshing || document.visibilityState === "hidden") return;
+      refreshing = true;
+      try {
+        const { data, error } = await db.rpc("get_org_network_alerts", {
+          p_organization_id: organizationId,
+          p_status: networkAlertFilter,
+          p_limit: 50,
+        });
+        if (cancelled) return;
+        if (error) throw error;
+        setNetworkAlerts((data as { alerts?: NetworkAlert[] } | null)?.alerts ?? []);
+        setNetworkAlertsError("");
+      } catch {
+        if (!cancelled) setNetworkAlertsError("Actualisation automatique des alertes impossible. Réessayez manuellement.");
+      } finally {
+        refreshing = false;
+      }
+    };
+    const interval = window.setInterval(() => void refreshVisibleAlerts(), 30000);
+    return () => {
+      cancelled = true;
+      window.clearInterval(interval);
+    };
+  }, [section, organizationId, db, networkAlertFilter]);
+
   useEffect(()=>{
     if(section!=="Maintenance"||!db||!organizationId)return;
     let cancelled=false;
