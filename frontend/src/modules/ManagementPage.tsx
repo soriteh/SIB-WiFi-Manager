@@ -1016,7 +1016,7 @@ export default function ManagementPage({ section }: { section: string }) {
 
   if (section === "Installation IA") {
     const selectedInstallRouter = routers.find(router => router.id === installRouterId);
-    const validCidr = /^\\d{1,3}(?:\\.\\d{1,3}){3}\\/(?:[1-9]|[12]\\d|3[0-2])$/.test(installLanCidr.trim());
+    const validCidr = /^\d{1,3}(?:\.\d{1,3}){3}\/(?:[1-9]|[12]\d|3[0-2])$/.test(installLanCidr.trim());
     const validSsid = installSsid.trim().length >= 2 && installSsid.trim().length <= 32;
     const validClients = Number(installClientCount) >= 1 && Number(installClientCount) <= 5000;
     const validWan = Number(installWanCount) === 1 || Number(installWanCount) === 2;
