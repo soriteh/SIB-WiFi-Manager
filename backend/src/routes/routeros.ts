@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { z } from "zod";
 import { requireAuth } from "../middleware/require-auth.js";
-import { executeRouterOsRead } from "../services/routeros-gateway.js";
+import { executeRouterOsRead, fetchRouterOsArtifact } from "../services/routeros-gateway.js";
 
 const router = Router();
 const paramsSchema = z.object({ routerId: z.string().uuid() });
@@ -136,6 +136,38 @@ router.post("/routers/:routerId/tunnel/provision", requireAuth, async (req, res)
   }
 
   return void res.status(202).json({ request: data, execution: "QUEUED_FOR_PRIVATE_WORKER" });
+});
+
+// Download a generated RouterOS script only after Supabase authorizes the
+// current organization member and records the download in the audit table.
+router.get("/routers/:routerId/tunnel/routeros-script", requireAuth, async (req, res) => {
+  const parsed = paramsSchema.safeParse(req.params);
+  if (!parsed.success) return void res.status(400).json({ error: "INVALID_ROUTER_ID" });
+  const { data, error } = await req.supabaseUserClient!.rpc("authorize_router_tunnel_artifact_download", {
+    p_router_id: parsed.data.routerId,
+  });
+  if (error || data !== true) {
+    const message = error?.message || "";
+    if (message.includes("AUTHENTICATION_REQUIRED")) return void res.status(401).json({ error: "AUTHENTICATION_REQUIRED" });
+    if (message.includes("ROUTER_NOT_FOUND_OR_NOT_ACCESSIBLE")) return void res.status(404).json({ error: "ROUTER_NOT_FOUND" });
+    if (message.includes("INSUFFICIENT_ORGANIZATION_ROLE")) return void res.status(403).json({ error: "INSUFFICIENT_ORGANIZATION_ROLE" });
+    if (message.includes("ROUTEROS_ARTIFACT_NOT_READY")) return void res.status(409).json({ error: "ROUTEROS_ARTIFACT_NOT_READY" });
+    return void res.status(500).json({ error: "ROUTEROS_ARTIFACT_AUTHORIZATION_FAILED" });
+  }
+  try {
+    const content = await fetchRouterOsArtifact(parsed.data.routerId);
+    res.set({
+      "content-type": "text/plain; charset=utf-8",
+      "content-disposition": `attachment; filename="sib-router-${parsed.data.routerId}.rsc"`,
+      "cache-control": "no-store, private",
+      "x-content-type-options": "nosniff",
+    });
+    return void res.status(200).send(content);
+  } catch (cause) {
+    const code = cause instanceof Error ? cause.message : "ROUTEROS_ARTIFACT_FETCH_FAILED";
+    const status = code === "ROUTEROS_GATEWAY_NOT_CONFIGURED" ? 503 : code === "ROUTEROS_ARTIFACT_NOT_AVAILABLE" ? 404 : 502;
+    return void res.status(status).json({ error: code });
+  }
 });
 
 router.get("/routers/:routerId/connectivity/history", requireAuth, async (req, res) => {
