@@ -48,3 +48,24 @@ export async function executeRouterOsRead(
   }
   return payload;
 }
+
+export async function fetchRouterOsArtifact(routerId: string): Promise<string> {
+  const baseUrl = process.env.ROUTEROS_GATEWAY_URL?.trim();
+  const token = process.env.ROUTEROS_GATEWAY_TOKEN?.trim();
+  if (!baseUrl || !token) throw new Error("ROUTEROS_GATEWAY_NOT_CONFIGURED");
+
+  const url = new URL(`/v1/tunnel/artifacts/${encodeURIComponent(routerId)}`, baseUrl);
+  const response = await fetch(url, {
+    method: "GET",
+    headers: { authorization: `Bearer ${token}`, accept: "text/plain" },
+    signal: AbortSignal.timeout(8_000),
+  });
+  if (response.status === 404) throw new Error("ROUTEROS_ARTIFACT_NOT_AVAILABLE");
+  if (response.status === 401 || response.status === 403) throw new Error("ROUTEROS_GATEWAY_AUTH_FAILED");
+  if (!response.ok) throw new Error("ROUTEROS_ARTIFACT_FETCH_FAILED");
+  const content = await response.text();
+  if (!content || content.length > 128 * 1024 || !content.startsWith("# SIB WiFi Manager")) {
+    throw new Error("ROUTEROS_ARTIFACT_INVALID");
+  }
+  return content;
+}
