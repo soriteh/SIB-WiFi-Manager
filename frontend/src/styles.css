@@ -434,3 +434,6 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
 .hotspot-usage-row b{min-width:0;overflow-wrap:anywhere;font-size:10px;color:#d7e8fa}
 .hotspot-usage-row>strong{font-size:10px;color:#8fd0ff;font-variant-numeric:tabular-nums}
 .hotspot-usage-row>small{grid-column:2;text-align:right;font-size:8px;color:#849db8}
+
+/* Guided MikroTik installation */
+.ai-choice{width:100%;text-align:left;color:inherit;cursor:pointer;transition:border-color .18s ease,transform .18s ease,box-shadow .18s ease}.ai-choice:hover{transform:translateY(-2px);border-color:rgba(72,157,239,.55)}.ai-choice.ai-choice-selected{border-color:#2589e8;box-shadow:0 0 0 2px rgba(37,137,232,.16),0 12px 28px rgba(0,0,0,.18)}.ai-choice.ai-choice-selected:focus-visible{outline:2px solid #7fc0ff;outline-offset:3px}
