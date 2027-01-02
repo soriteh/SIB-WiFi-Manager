@@ -145,6 +145,15 @@ export default function ManagementPage({ section }: { section: string }) {
   const [maintenanceBusy,setMaintenanceBusy]=useState(false);
   const [maintenanceError,setMaintenanceError]=useState("");
   const [maintenanceSuccess,setMaintenanceSuccess]=useState("");
+  const [installMode,setInstallMode]=useState<"simple"|"premium">("simple");
+  const [installRouterId,setInstallRouterId]=useState("");
+  const [installClientCount,setInstallClientCount]=useState("50");
+  const [installWanCount,setInstallWanCount]=useState("1");
+  const [installSsid,setInstallSsid]=useState("");
+  const [installLanCidr,setInstallLanCidr]=useState("10.20.0.1/24");
+  const [installDns,setInstallDns]=useState("1.1.1.1, 8.8.8.8");
+  const [installPrepared,setInstallPrepared]=useState(false);
+
 
   useEffect(() => {
     if (section !== "Supervision réseau" || !db || !organizationId) return;
@@ -1006,7 +1015,38 @@ export default function ManagementPage({ section }: { section: string }) {
   }
 
   if (section === "Installation IA") {
-    return <section className="management-page"><div className="page-heading"><div><div className="eyebrow">ASSISTANT DE CONFIGURATION</div><h1>Installation IA</h1><p>Préparation guidée de l'installation Hotspot MikroTik.</p></div></div><div className="ai-choice-grid"><article className="ai-choice"><span className="ai-label">SIMPLE</span><h2>Installation simple</h2><p>Configuration Hotspot, profils, portail captif et prise en charge des tickets physiques.</p><b>Installation payante</b></article><article className="ai-choice premium"><span className="ai-label">PREMIUM</span><h2>Installation complète</h2><p>Installation simple, portail personnalisé, boutique Wi-Fi et vente de tickets en ligne avec paiement.</p><b>Installation payante · Paiements en ligne</b></article></div><div className="management-hint">Le questionnaire IA, le devis en GNF et le moteur d'exécution RouterOS seront branchés après la validation du socle clients, sites, routeurs et facturation.</div></section>;
+    const selectedInstallRouter = routers.find(router => router.id === installRouterId);
+    const validCidr = /^\\d{1,3}(?:\\.\\d{1,3}){3}\\/(?:[1-9]|[12]\\d|3[0-2])$/.test(installLanCidr.trim());
+    const validSsid = installSsid.trim().length >= 2 && installSsid.trim().length <= 32;
+    const validClients = Number(installClientCount) >= 1 && Number(installClientCount) <= 5000;
+    const validWan = Number(installWanCount) === 1 || Number(installWanCount) === 2;
+    const ready = Boolean(selectedInstallRouter && validCidr && validSsid && validClients && validWan);
+    return <section className="management-page">
+      <div className="page-heading"><div><div className="eyebrow">SIB MIKROTIK AUTOMATION CENTER</div><h1>Assistant d'installation MikroTik</h1><p>Préparez une configuration adaptée à votre routeur et à votre réseau, avant toute application.</p></div></div>
+      <div className="notice"><div className="notice-icon"><Bot size={18}/></div><div><b>Assistant de préparation guidée</b><p>Renseignez les paramètres de votre installation. SIB vérifie les informations de base et prépare un dossier technique. Aucun changement ne sera appliqué au routeur depuis cet écran.</p></div></div>
+      <div className="ai-choice-grid">
+        <button type="button" className={installMode === "simple" ? "ai-choice ai-choice-selected" : "ai-choice"} onClick={()=>{setInstallMode("simple");setInstallPrepared(false);}}><span className="ai-label">SIMPLE</span><h2>Installation Hotspot</h2><p>Hotspot, profils, portail captif standard et prise en charge des tickets physiques.</p><b>Prestation sur devis</b></button>
+        <button type="button" className={installMode === "premium" ? "ai-choice premium ai-choice-selected" : "ai-choice premium"} onClick={()=>{setInstallMode("premium");setInstallPrepared(false);}}><span className="ai-label">PREMIUM</span><h2>Hotspot + vente en ligne</h2><p>Installation simple, portail personnalisé, boutique Wi-Fi et préparation des paiements en ligne.</p><b>Prestation + intégration paiement sur devis</b></button>
+      </div>
+      <form className="data-panel data-form" onSubmit={event=>{event.preventDefault();setInstallPrepared(true);}}>
+        <div className="data-panel-head"><h2><RouterIcon size={16}/> Paramètres de l'installation</h2><span className="status-chip">Étude préalable</span></div>
+        <div className="form-fields-grid">
+          <div className="form-wide"><label>Routeur MikroTik *</label><select required value={installRouterId} onChange={event=>{setInstallRouterId(event.target.value);setInstallPrepared(false);}}><option value="">Sélectionner un routeur enregistré</option>{routers.map(router=><option key={router.id} value={router.id}>{router.display_name} · {router.model||"Modèle non renseigné"} · {router.tunnel_status==="connected"?"VPN connecté":"VPN non connecté"}</option>)}</select>{!routers.length&&<small>Enregistrez d'abord un routeur dans le module Routeurs.</small>}</div>
+          <div><label>Nombre maximal de clients simultanés *</label><input type="number" min="1" max="5000" required value={installClientCount} onChange={event=>{setInstallClientCount(event.target.value);setInstallPrepared(false);}}/></div>
+          <div><label>Connexions Internet WAN *</label><select value={installWanCount} onChange={event=>{setInstallWanCount(event.target.value);setInstallPrepared(false);}}><option value="1">1 connexion (simple)</option><option value="2">2 connexions (Load Balancing / Failover à définir)</option></select></div>
+          <div><label>Nom du réseau Wi-Fi (SSID) *</label><input required minLength={2} maxLength={32} value={installSsid} placeholder="Ex. SIB WiFi" onChange={event=>{setInstallSsid(event.target.value);setInstallPrepared(false);}}/></div>
+          <div><label>Passerelle LAN / CIDR *</label><input required value={installLanCidr} placeholder="10.20.0.1/24" onChange={event=>{setInstallLanCidr(event.target.value);setInstallPrepared(false);}}/><small>Format IPv4, par exemple 10.20.0.1/24.</small></div>
+          <div className="form-wide"><label>Serveurs DNS</label><input value={installDns} onChange={event=>{setInstallDns(event.target.value);setInstallPrepared(false);}} placeholder="1.1.1.1, 8.8.8.8"/></div>
+        </div>
+        <div className="management-hint">Sécurité : le mot de passe Wi-Fi et les identifiants d'administration ne sont pas demandés dans ce formulaire. Ne les partagez pas ici. Le plan WAN à deux liens devra être confirmé après diagnostic des interfaces.</div>
+        <button className="form-submit" disabled={!ready}><Bot size={15}/> Préparer le dossier de configuration</button>
+      </form>
+      {installPrepared&&ready&&<div className="data-panel"><div className="data-panel-head"><h2><ShieldCheck size={16}/> Dossier technique préparé</h2><span className="status-chip">À valider</span></div>
+        <div className="router-detail-panel"><div><small>Formule</small><b>{installMode==="simple"?"Installation simple":"Installation Premium"}</b></div><div><small>Routeur</small><b>{selectedInstallRouter.display_name}</b></div><div><small>Modèle / RouterOS</small><b>{selectedInstallRouter.model||"À détecter"} · {selectedInstallRouter.routeros_version||"Version à détecter"}</b></div><div><small>VPN</small><b>{selectedInstallRouter.tunnel_status==="connected"?"Connecté":"Non connecté — connexion requise"}</b></div><div><small>Clients simultanés</small><b>{Number(installClientCount).toLocaleString("fr-FR")}</b></div><div><small>WAN</small><b>{installWanCount==="2"?"Deux liens — mode à définir":"Un lien Internet"}</b></div><div><small>SSID</small><b>{installSsid.trim()}</b></div><div><small>LAN</small><b>{installLanCidr.trim()}</b></div><div><small>DNS</small><b>{installDns.trim()||"À définir"}</b></div></div>
+        <div className="management-hint">Étape suivante : diagnostic réel des interfaces, vérification des sous-réseaux existants, sauvegarde RouterOS, génération d'un script adapté et validation explicite avant application. Aucun script n'a été exécuté et aucun paiement n'a été déclenché.</div>
+      </div>}
+      {!ready&&<div className="management-hint">Pour préparer le dossier, sélectionnez un routeur, renseignez le SSID et vérifiez le format IPv4/CIDR ainsi que le nombre de clients.</div>}
+    </section>;
   }
 
   if (section === "Tickets") {
