@@ -8,7 +8,7 @@ Le processus gateway/src/provisioning-worker.js consomme la file Supabase créé
 2. Construit un identifiant de pair déterministe à partir de l'UUID du routeur et valide l'adresse du pool VPN.
 3. Crée le pair WireGuard sur le VPS avec provision-wireguard-peer.sh si les fichiers du pair n'existent pas encore.
 4. Génère le fichier RouterOS v7 via generate-routeros-wireguard-rsc.sh.
-5. Enregistre peer_created via finish_router_tunnel_provisioning_request. En cas d'erreur, enregistre un code non sensible et l'état failed.
+5. Enregistre peer_created via finish_router_tunnel_provisioning_request. En cas d'erreur, enregistre un code non sensible et l'état failed.\n6. Interroge les demandes peer_created et lit `wg show wg0 dump`. Si l'adresse /32 exacte possède un handshake récent (moins de 5 minutes), appelle record_router_wireguard_handshake. La RPC active l'allocation, met à jour le routeur et crée/actualise la session WireGuard en état connected.
 
 Le worker reprend un pair existant si les deux fichiers de clé et de configuration sont présents. Il refuse un état partiel afin de ne pas écraser ou régénérer une clé potentiellement déjà installée.
 
@@ -49,10 +49,10 @@ sudo wg show wg0
 sudo ls -l /var/lib/sib-wifi-manager/routeros
 ```
 
-Après création d'un pair, le statut de la demande devient peer_created, pas connected. Le worker ne marque jamais un tunnel connecté sur la seule base de la création du pair.
+Après création d'un pair, le statut devient peer_created. Il passe à connected uniquement après observation d'un handshake récent sur l'interface WireGuard du VPS pour l'adresse /32 réservée au routeur. La migration 0034 ajoute les RPC service_role nécessaires à cette confirmation. Le worker ne marque jamais un tunnel connecté sur la seule base de la création du pair.
 
 ## Limites de sécurité et mise en service
 
 Le fichier .rsc contient la clé privée du routeur. Il reste sur le VPS, protégé en mode 0600. Ce worker ne fournit volontairement aucune route HTTP de téléchargement et ne transmet aucune clé au navigateur. La livraison au technicien nécessite une fonctionnalité distincte avec authentification, autorisation par organisation, URL à usage unique/expiration courte, journalisation des accès et révocation/suppression après confirmation.
 
-La file de provisionnement ne dispose pas encore d'une politique automatique de reprise des demandes en état failed ; une intervention d'administration est requise après diagnostic. Le worker ne configure pas les routes ni les règles firewall du routeur et ne confirme pas le handshake. Le statut connected devra être déclenché par un contrôle réel du peer WireGuard et lié au routeur concerné avant toute activation automatique.
+La file de provisionnement ne dispose pas encore d'une politique automatique de reprise des demandes en état failed ; une intervention d'administration est requise après diagnostic. Le worker ne configure pas les routes ni les règles firewall du routeur. La confirmation de handshake prouve que le pair WireGuard a échangé avec la passerelle ; elle ne valide pas à elle seule l'accès aux services internes ou la configuration Hotspot.
