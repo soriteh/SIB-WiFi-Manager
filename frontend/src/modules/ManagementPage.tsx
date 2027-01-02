@@ -15,7 +15,8 @@ type RouterNetworkDiagnostics = {interfaces:Array<{name?:string|null;type?:strin
 type RouterInterfaceRate = {name:string;rxMbps:number;txMbps:number;sampledAt:number};
 type RouterAlertSettings={disconnectWarningMinutes:number;disconnectCriticalMinutes:number;saturationWarningPercent:number;saturationCriticalPercent:number;lowAvailabilityPercent:number;monitoredInterfaceName?:string|null;interfaceCapacityMbps?:number|null;enabled:boolean;isDefault?:boolean};
 type HotspotOverview = { profiles: Array<{ name?: string | null; rateLimit?: string | null }>; users: Array<{ name?: string | null; disabled?: boolean }>; activeSessions: Array<{ user?: string | null; address?:string|null; macAddress?:string|null; uptime?: string | null; bytesIn?: string | number | null; bytesOut?: string | number | null }> };
-type HotspotHistory = { samples: Array<{ sampledAt: string; activeSessions: number; users: number; profiles: number; bytesIn: string | number; bytesOut: string | number }> };\ntype HotspotSessionHistory = { samples: Array<{sampledAt:string;username:string|null;ipAddress:string|null;macAddress:string|null;uptime:string|null;bytesIn:string|number;bytesOut:string|number}> };
+type HotspotHistory = { samples: Array<{ sampledAt: string; activeSessions: number; users: number; profiles: number; bytesIn: string | number; bytesOut: string | number }> };
+type HotspotSessionHistory = { samples: Array<{sampledAt:string;username:string|null;ipAddress:string|null;macAddress:string|null;uptime:string|null;bytesIn:string|number;bytesOut:string|number}> };
 type HotspotUsageSummary = {users:Array<{username:string;samples:number;bytesIn:string|number;bytesOut:string|number;totalBytes:string|number;lastSeenAt:string}>};
 type ConnectivityHistory = { events: Array<{ id: number; state: "connected" | "disconnected" | "unknown"; reasonCode?: string | null; occurredAt: string }> };
 type NetworkOverview = { totalRouters: number; connectedRouters: number; attentionRouters: number; recentEvents: Array<{ id: number; routerId: string; routerName: string; state: "connected" | "disconnected" | "unknown"; reasonCode?: string | null; occurredAt: string }> };
@@ -97,7 +98,9 @@ export default function ManagementPage({ section }: { section: string }) {
   const [hotspotUpdatedAt, setHotspotUpdatedAt] = useState<Record<string, number>>({});
   const [hotspotSessionSearch,setHotspotSessionSearch]=useState<Record<string,string>>({});
   const [hotspotHistory, setHotspotHistory] = useState<Record<string, HotspotHistory>>({});
-  const [hotspotHistoryErrors, setHotspotHistoryErrors] = useState<Record<string, string>>({});\n  const [hotspotSessionHistory,setHotspotSessionHistory]=useState<Record<string,HotspotSessionHistory>>({});\n  const [hotspotSessionHistorySearch,setHotspotSessionHistorySearch]=useState<Record<string,string>>({});
+  const [hotspotHistoryErrors, setHotspotHistoryErrors] = useState<Record<string, string>>({});
+  const [hotspotSessionHistory,setHotspotSessionHistory]=useState<Record<string,HotspotSessionHistory>>({});
+  const [hotspotSessionHistorySearch,setHotspotSessionHistorySearch]=useState<Record<string,string>>({});
   const [hotspotUsageSummary,setHotspotUsageSummary]=useState<Record<string,HotspotUsageSummary>>({});
   const [routerFilter, setRouterFilter] = useState<"all" | "connected" | "attention">("all");
   const [routerSearch, setRouterSearch] = useState("");
