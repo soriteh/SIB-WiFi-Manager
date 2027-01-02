@@ -481,6 +481,27 @@ export default function ManagementPage({ section }: { section: string }) {
     }
   }
 
+  function exportNetworkReportPdf(){
+    const overview=networkOverview;
+    const availability=[...(networkAvailability?.routers??[])].sort((a,b)=>(b.availabilityPercent??-1)-(a.availabilityPercent??-1));
+    const alerts=networkAlerts;
+    const escapeHtml=(value:unknown)=>String(value??"").replace(/[&<>"']/g,char=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[char]??char));
+    const dateLabel=new Date().toLocaleString("fr-FR");
+    const availabilityRows=availability.map((item,index)=>`<tr><td>${index+1}</td><td>${escapeHtml(item.routerName)}</td><td>${item.availabilityPercent===null?"Données insuffisantes":item.availabilityPercent.toLocaleString("fr-FR",{maximumFractionDigits:2})+" %"}</td><td>${item.observations}</td><td>${Math.round(item.disconnectedSeconds??0)/60} min</td></tr>`).join("");
+    const alertRows=alerts.map(alert=>`<tr><td>${escapeHtml(alert.routerName)}</td><td>${alert.type==="interface_saturation"?"Saturation interface":"Indisponibilité VPN"}</td><td>${alert.severity==="critical"?"Critique":"Avertissement"}</td><td>${alert.status==="resolved"?"Résolue":"Ouverte"}</td><td>${escapeHtml(new Date(alert.openedAt).toLocaleString("fr-FR"))}</td><td>${escapeHtml(alert.resolutionNote??"—")}</td></tr>`).join("");
+    const printWindow=window.open("","_blank");
+    if(!printWindow){setNetworkOverviewError("Autorisez les fenêtres pop-up pour exporter le rapport PDF.");return;}
+    printWindow.document.write(`<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>Rapport de supervision SIB WiFi Manager</title><style>
+      @page{size:A4;margin:16mm}*{box-sizing:border-box}body{font:12px Arial,sans-serif;color:#172033;margin:0}header{border-bottom:3px solid #0057b9;padding-bottom:14px;margin-bottom:20px}header strong{font-size:20px;color:#0057b9}header p{margin:5px 0;color:#64748b}.meta{font-size:10px;color:#64748b;margin-top:8px}.kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:18px 0}.kpi{border:1px solid #dbe3ef;border-radius:8px;padding:12px}.kpi span{display:block;color:#64748b;font-size:10px}.kpi b{display:block;font-size:22px;margin-top:5px;color:#071a36}h2{font-size:14px;margin:22px 0 9px;color:#071a36}table{width:100%;border-collapse:collapse;font-size:10px}th,td{border:1px solid #dbe3ef;padding:7px;text-align:left;vertical-align:top}th{background:#eef4fb;color:#071a36}tr{break-inside:avoid}.empty{padding:12px;border:1px dashed #cbd5e1;color:#64748b}footer{margin-top:24px;padding-top:9px;border-top:1px solid #dbe3ef;color:#64748b;font-size:9px}@media print{body{-webkit-print-color-adjust:exact;print-color-adjust:exact}}</style></head><body>
+      <header><strong>SIB WiFi Manager</strong><p>Rapport de supervision réseau · Disponibilité VPN et incidents</p><div class="meta">Organisation : ${escapeHtml(organizationId)} · Généré le ${escapeHtml(dateLabel)} · Période de disponibilité : 24 heures</div></header>
+      <div class="kpis"><div class="kpi"><span>Routeurs enregistrés</span><b>${overview?.totalRouters??"—"}</b></div><div class="kpi"><span>Tunnels connectés</span><b>${overview?.connectedRouters??"—"}</b></div><div class="kpi"><span>Routeurs à vérifier</span><b>${overview?.attentionRouters??"—"}</b></div></div>
+      <h2>Disponibilité VPN par routeur</h2>${availabilityRows?`<table><thead><tr><th>Rang</th><th>Routeur</th><th>Disponibilité</th><th>Transitions</th><th>Indisponibilité</th></tr></thead><tbody>${availabilityRows}</tbody></table>`:'<div class="empty">Aucune statistique de disponibilité disponible.</div>'}
+      <h2>Alertes réseau (${alerts.length})</h2>${alertRows?`<table><thead><tr><th>Routeur</th><th>Type</th><th>Gravité</th><th>État</th><th>Ouverture</th><th>Résolution</th></tr></thead><tbody>${alertRows}</tbody></table>`:'<div class="empty">Aucune alerte dans le filtre actuellement sélectionné.</div>'}
+      <footer>Document généré automatiquement par SIB WiFi Manager. Les indicateurs reflètent les données disponibles au moment de l'export.</footer>
+      <script>window.addEventListener("load",()=>window.print());</script></body></html>`);
+    printWindow.document.close();
+  }
+
   async function refreshNetworkAlerts(){
     if(!db||!organizationId)return;
     setNetworkAlertsLoading(true);setNetworkAlertsError("");
@@ -766,7 +787,7 @@ export default function ManagementPage({ section }: { section: string }) {
   if (section === "Supervision réseau") {
     const overview = networkOverview;
     return <section className="management-page">
-      <div className="page-heading"><div><div className="eyebrow">CENTRE DE SUPERVISION</div><h1>Supervision réseau</h1><p>État des tunnels VPN et derniers incidents de votre organisation.</p></div><button className="secondary-button" onClick={() => {
+      <div className="page-heading"><div><div className="eyebrow">CENTRE DE SUPERVISION</div><h1>Supervision réseau</h1><p>État des tunnels VPN et derniers incidents de votre organisation.</p></div><div className="page-heading-actions"><button className="secondary-button" onClick={exportNetworkReportPdf} disabled={networkOverviewLoading}><Download size={14}/> Exporter PDF</button><button className="secondary-button" onClick={() => {
         if (!db || !organizationId) return;
         setNetworkOverviewLoading(true);
         setNetworkOverviewError("");
@@ -783,7 +804,7 @@ export default function ManagementPage({ section }: { section: string }) {
           else setNetworkAlerts((alertsResult.data as { alerts?: NetworkAlert[] } | null)?.alerts ?? []);
         }).catch(() => setNetworkOverviewError("Erreur de connexion à la supervision."))
           .finally(() => setNetworkOverviewLoading(false));
-      }} disabled={networkOverviewLoading}><RefreshCw size={14} className={networkOverviewLoading ? "spin" : ""}/> Actualiser</button></div>
+      }} disabled={networkOverviewLoading}><RefreshCw size={14} className={networkOverviewLoading ? "spin" : ""}/> Actualiser</button></div></div>
       {networkOverviewError && <div className="management-alert error">{networkOverviewError}</div>}
       <div className="network-overview-grid network-overview-global">
         <div><span>Routeurs enregistrés</span><strong>{overview?.totalRouters ?? "—"}</strong><small>Parc de l'organisation</small></div>
