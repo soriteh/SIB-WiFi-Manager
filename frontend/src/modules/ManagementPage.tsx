@@ -796,7 +796,7 @@ export default function ManagementPage({ section }: { section: string }) {
       if(sessionError||!token)throw new Error("Session expirée. Reconnectez-vous.");
       const apiBase=import.meta.env.VITE_API_BASE_URL?.trim();
       if(!apiBase)throw new Error("API non configurée.");
-      const response=await fetch(apiBase.replace(/\\/$/,"")+"/api/v1/routers/"+encodeURIComponent(routerId)+"/installation/preflight",{headers:{Authorization:"Bearer "+token},signal:AbortSignal.timeout(15000)});
+      const response=await fetch(apiBase.replace(/\/$/,"")+"/api/v1/routers/"+encodeURIComponent(routerId)+"/installation/preflight",{headers:{Authorization:"Bearer "+token},signal:AbortSignal.timeout(15000)});
       const payload=await response.json().catch(()=>({})) as {error?:string;system?:Record<string,unknown>|null;network?:{interfaces:Array<{name?:string|null;type?:string|null;running?:boolean;disabled?:boolean}>;addresses:Array<{address?:string|null;interface?:string|null;disabled?:boolean}>;routes:Array<{dstAddress?:string|null;gateway?:string|null;distance?:string|null}>}};
       if(!response.ok)throw new Error(payload.error==="ROUTER_TUNNEL_NOT_CONNECTED"?"Tunnel VPN non connecté.":payload.error==="ROUTEROS_GATEWAY_NOT_CONFIGURED"?"Passerelle privée RouterOS non configurée.":payload.error??"Analyse préalable impossible.");
       if(!payload.network)throw new Error("Inventaire réseau absent de la réponse.");
