@@ -669,7 +669,7 @@ export default function ManagementPage({ section }: { section: string }) {
         if(!sessionHistoryResponse.ok)throw new Error("Historique individuel indisponible.");
         const sessionHistoryPayload=await sessionHistoryResponse.json() as HotspotSessionHistory;
         setHotspotSessionHistory(previous=>({...previous,[routerId]:sessionHistoryPayload}));
-        const usageResponse=await fetch(apiBase.replace(/\/$/,""))+"/api/v1/routers/"+routerId+"/hotspot/usage-summary?days=7&limit=10",{
+        const usageResponse=await fetch(apiBase.replace(/\/$/,"")+"/api/v1/routers/"+routerId+"/hotspot/usage-summary?days=7&limit=10",{
           headers:{Authorization:"Bearer "+token},signal:AbortSignal.timeout(8000),
         });
         if(!usageResponse.ok)throw new Error("Synthèse de consommation indisponible.");
