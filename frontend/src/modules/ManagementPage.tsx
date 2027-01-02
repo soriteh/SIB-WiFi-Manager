@@ -616,7 +616,7 @@ export default function ManagementPage({ section }: { section: string }) {
       if (sessionError || !token) throw new Error("Session expirée. Reconnectez-vous.");
       const apiBase = import.meta.env.VITE_API_BASE_URL?.trim();
       if (!apiBase) throw new Error("API non configurée.");
-      const response = await fetch(apiBase.replace(/\\/$/, "") + "/api/v1/routers/" + encodeURIComponent(routerId) + "/tunnel/routeros-script", {
+      const response = await fetch(apiBase.replace(/\/$/, "") + "/api/v1/routers/" + encodeURIComponent(routerId) + "/tunnel/routeros-script", {
         headers: { Authorization: "Bearer " + token },
         signal: AbortSignal.timeout(15000),
       });
@@ -624,9 +624,11 @@ export default function ManagementPage({ section }: { section: string }) {
         const payload = await response.json().catch(() => ({})) as { error?: string; message?: string };
         const messages: Record<string, string> = {
           ROUTER_NOT_FOUND: "Routeur introuvable ou accès refusé.",
-          ROUTER_TUNNEL_NOT_READY: "Le script n’est pas encore prêt. Vérifiez le provisionnement VPN.",
+          ROUTEROS_ARTIFACT_NOT_READY: "Le script n’est pas encore prêt. Vérifiez le provisionnement VPN.",
           ROUTEROS_GATEWAY_NOT_CONFIGURED: "La passerelle privée RouterOS n’est pas configurée.",
-          ROUTEROS_ARTIFACT_NOT_FOUND: "Le script MikroTik n’a pas encore été généré par le worker VPN.",
+          ROUTEROS_ARTIFACT_NOT_AVAILABLE: "Le script MikroTik n’a pas encore été généré par le worker VPN.",
+          ROUTEROS_ARTIFACT_AUTHORIZATION_FAILED: "L’autorisation de téléchargement a échoué. Vérifiez les migrations Supabase.",
+          INSUFFICIENT_ORGANIZATION_ROLE: "Votre rôle ne permet pas de télécharger ce script.",
           FORBIDDEN: "Votre rôle ne permet pas de télécharger ce script.",
         };
         throw new Error(messages[payload.error ?? ""] ?? payload.message ?? payload.error ?? "Téléchargement du script impossible (HTTP " + response.status + ").");
