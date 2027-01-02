@@ -153,6 +153,10 @@ export default function ManagementPage({ section }: { section: string }) {
   const [installLanCidr,setInstallLanCidr]=useState("10.20.0.1/24");
   const [installDns,setInstallDns]=useState("1.1.1.1, 8.8.8.8");
   const [installPrepared,setInstallPrepared]=useState(false);
+  const [installPreflight,setInstallPreflight]=useState<{system:Record<string,unknown>|null;network:{interfaces:Array<{name?:string|null;type?:string|null;running?:boolean;disabled?:boolean}>;addresses:Array<{address?:string|null;interface?:string|null;disabled?:boolean}>;routes:Array<{dstAddress?:string|null;gateway?:string|null;distance?:string|null}>}|null>(null);
+  const [installPreflightBusy,setInstallPreflightBusy]=useState(false);
+  const [installPreflightError,setInstallPreflightError]=useState("");
+
 
 
   useEffect(() => {
@@ -783,6 +787,24 @@ export default function ManagementPage({ section }: { section: string }) {
     return ()=>window.clearInterval(timer);
   },[expandedRouterId,networkDiagnostics]);
 
+  async function runInstallationPreflight(routerId:string){
+    if(!db||installPreflightBusy)return;
+    setInstallPreflightBusy(true);setInstallPreflightError("");setInstallPreflight(null);
+    try{
+      const {data:sessionData,error:sessionError}=await db.auth.getSession();
+      const token=sessionData.session?.access_token;
+      if(sessionError||!token)throw new Error("Session expirée. Reconnectez-vous.");
+      const apiBase=import.meta.env.VITE_API_BASE_URL?.trim();
+      if(!apiBase)throw new Error("API non configurée.");
+      const response=await fetch(apiBase.replace(/\\/$/,"")+"/api/v1/routers/"+encodeURIComponent(routerId)+"/installation/preflight",{headers:{Authorization:"Bearer "+token},signal:AbortSignal.timeout(15000)});
+      const payload=await response.json().catch(()=>({})) as {error?:string;system?:Record<string,unknown>|null;network?:{interfaces:Array<{name?:string|null;type?:string|null;running?:boolean;disabled?:boolean}>;addresses:Array<{address?:string|null;interface?:string|null;disabled?:boolean}>;routes:Array<{dstAddress?:string|null;gateway?:string|null;distance?:string|null}>}};
+      if(!response.ok)throw new Error(payload.error==="ROUTER_TUNNEL_NOT_CONNECTED"?"Tunnel VPN non connecté.":payload.error==="ROUTEROS_GATEWAY_NOT_CONFIGURED"?"Passerelle privée RouterOS non configurée.":payload.error??"Analyse préalable impossible.");
+      if(!payload.network)throw new Error("Inventaire réseau absent de la réponse.");
+      setInstallPreflight({system:payload.system??null,network:payload.network});
+    }catch(cause){setInstallPreflightError(cause instanceof Error?cause.message:"Analyse préalable impossible.");}
+    finally{setInstallPreflightBusy(false);}
+  }
+
   async function loadHotspotOverview(routerId: string) {
     if (!db || hotspotLoadingId) return;
     setHotspotLoadingId(routerId);
@@ -1031,7 +1053,7 @@ export default function ManagementPage({ section }: { section: string }) {
       <form className="data-panel data-form" onSubmit={event=>{event.preventDefault();setInstallPrepared(true);}}>
         <div className="data-panel-head"><h2><RouterIcon size={16}/> Paramètres de l'installation</h2><span className="status-chip">Étude préalable</span></div>
         <div className="form-fields-grid">
-          <div className="form-wide"><label>Routeur MikroTik *</label><select required value={installRouterId} onChange={event=>{setInstallRouterId(event.target.value);setInstallPrepared(false);}}><option value="">Sélectionner un routeur enregistré</option>{routers.map(router=><option key={router.id} value={router.id}>{router.display_name} · {router.model||"Modèle non renseigné"} · {router.tunnel_status==="connected"?"VPN connecté":"VPN non connecté"}</option>)}</select>{!routers.length&&<small>Enregistrez d'abord un routeur dans le module Routeurs.</small>}</div>
+          <div className="form-wide"><label>Routeur MikroTik *</label><select required value={installRouterId} onChange={event=>{setInstallRouterId(event.target.value);setInstallPrepared(false);}}><option value="">Sélectionner un routeur enregistré</option>{routers.map(router=><option key={router.id} value={router.id}>{router.display_name} · {router.model||"Modèle non renseigné"} · {router.tunnel_status==="connected"?"VPN connecté":"VPN non connecté"}</option>)}</select>{!routers.length&&<small>Enregistrez d'abord un routeur dans le module Routeurs.</small>}</div><button type="button" className="secondary-button" disabled={!installRouterId||installPreflightBusy} onClick={()=>void runInstallationPreflight(installRouterId)}><Activity size={14}/>{installPreflightBusy?"Analyse MikroTik…":"Analyser les interfaces du routeur"}</button>{installPreflightError&&<small className="hotspot-inline-error">{installPreflightError}</small>}{installPreflight&&<div className="router-detail-panel"><div><small>Identité MikroTik</small><b>{String(installPreflight.system?.identity??"—")}</b></div><div><small>Modèle / RouterOS</small><b>{String(installPreflight.system?.boardName??"—")} · {String(installPreflight.system?.version??"—")}</b></div><div><small>Interfaces détectées</small><b>{installPreflight.network.interfaces.length}</b></div><div><small>Adresses IP</small><b>{installPreflight.network.addresses.filter(item=>!item.disabled).length}</b></div><div><small>Routes actives</small><b>{installPreflight.network.routes.length}</b></div><div><small>Interfaces actives</small><b>{installPreflight.network.interfaces.filter(item=>item.running&&!item.disabled).map(item=>item.name).filter(Boolean).join(", ")||"Aucune détectée"}</b></div></div>}
           <div><label>Nombre maximal de clients simultanés *</label><input type="number" min="1" max="5000" required value={installClientCount} onChange={event=>{setInstallClientCount(event.target.value);setInstallPrepared(false);}}/></div>
           <div><label>Connexions Internet WAN *</label><select value={installWanCount} onChange={event=>{setInstallWanCount(event.target.value);setInstallPrepared(false);}}><option value="1">1 connexion (simple)</option><option value="2">2 connexions (Load Balancing / Failover à définir)</option></select></div>
           <div><label>Nom du réseau Wi-Fi (SSID) *</label><input required minLength={2} maxLength={32} value={installSsid} placeholder="Ex. SIB WiFi" onChange={event=>{setInstallSsid(event.target.value);setInstallPrepared(false);}}/></div>
