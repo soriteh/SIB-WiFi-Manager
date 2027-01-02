@@ -92,6 +92,20 @@ begin
     limit 1
   );
 
+  insert into public.tunnel_sessions(
+    organization_id, router_id, tunnel_provider, script_version,
+    status, generated_at, connected_at, last_seen_at
+  )
+  select v_request.organization_id, v_request.router_id, 'wireguard',
+    'routeros-v7-wireguard-1', 'connected', now(), v_handshake_at, v_handshake_at
+  where not exists (
+    select 1 from public.tunnel_sessions ts
+    where ts.router_id = v_request.router_id
+      and ts.organization_id = v_request.organization_id
+      and ts.tunnel_provider = 'wireguard'
+      and ts.revoked_at is null
+  );
+
   return true;
 end;
 $function$;
