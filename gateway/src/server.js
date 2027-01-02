@@ -1,5 +1,7 @@
 import express from "express";
 import helmet from "helmet";
+import path from "node:path";
+import { readFile, stat } from "node:fs/promises";
 import { timingSafeEqual } from "node:crypto";
 import { isIP } from "node:net";
 
@@ -207,6 +209,39 @@ app.post("/v1/routeros/read", async (req, res) => {
     return res.status(502).json({ ok: false, error: "ROUTEROS_UNAVAILABLE" });
   } finally {
     clearTimeout(timeout);
+  }
+});
+
+
+app.get("/v1/tunnel/artifacts/:routerId", async (req, res) => {
+  const supplied = (req.get("authorization") || "").replace(/^Bearer\\s+/i, "");
+  if (!supplied || !safeEqual(supplied, token)) {
+    return res.status(401).json({ error: "UNAUTHORIZED" });
+  }
+  const routerId = req.params.routerId;
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(routerId)) {
+    return res.status(400).json({ error: "INVALID_ROUTER_ID" });
+  }
+  if (!withinRateLimit(`artifact:${routerId}`, 10, 60_000)) {
+    return res.status(429).json({ error: "RATE_LIMITED" });
+  }
+  const slug = `r-${routerId.toLowerCase().replace(/[^a-f0-9-]/g, "").replace(/-/g, "").slice(0, 32)}`;
+  const artifactPath = path.join(process.env.WG_ROUTEROS_OUTPUT_DIR || "/var/lib/sib-wifi-manager/routeros", `${slug}.rsc`);
+  try {
+    const info = await stat(artifactPath);
+    if (!info.isFile() || info.size < 1 || info.size > 128 * 1024) {
+      return res.status(404).json({ error: "ARTIFACT_NOT_AVAILABLE" });
+    }
+    const content = await readFile(artifactPath, "utf8");
+    res.set({
+      "content-type": "text/plain; charset=utf-8",
+      "content-disposition": `attachment; filename="${slug}.rsc"`,
+      "cache-control": "no-store, private",
+      "x-content-type-options": "nosniff"
+    });
+    return res.status(200).send(content);
+  } catch {
+    return res.status(404).json({ error: "ARTIFACT_NOT_AVAILABLE" });
   }
 });
 
