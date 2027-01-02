@@ -1,5 +1,5 @@
 import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
-import { Activity, Building2, Cable, CircleDollarSign, Download, LoaderCircle, MapPin, Plus, RefreshCw, Router as RouterIcon, Search, Users, Wifi } from "lucide-react";
+import { Activity, Bot, Building2, Cable, CircleDollarSign, Download, LoaderCircle, MapPin, Plus, RefreshCw, Router as RouterIcon, Search, ShieldCheck, Users, Wifi } from "lucide-react";
 import { supabase } from "../lib/supabase";
 
 type Membership = { organization_id: string; role: string; is_active: boolean };
@@ -1063,7 +1063,7 @@ export default function ManagementPage({ section }: { section: string }) {
         <div className="management-hint">Sécurité : le mot de passe Wi-Fi et les identifiants d'administration ne sont pas demandés dans ce formulaire. Ne les partagez pas ici. Le plan WAN à deux liens devra être confirmé après diagnostic des interfaces.</div>
         <button className="form-submit" disabled={!ready}><Bot size={15}/> Préparer le dossier de configuration</button>
       </form>
-      {installPrepared&&ready&&<div className="data-panel"><div className="data-panel-head"><h2><ShieldCheck size={16}/> Dossier technique préparé</h2><span className="status-chip">À valider</span></div>
+      {installPrepared&&selectedInstallRouter&&ready&&<div className="data-panel"><div className="data-panel-head"><h2><ShieldCheck size={16}/> Dossier technique préparé</h2><span className="status-chip">À valider</span></div>
         <div className="router-detail-panel"><div><small>Formule</small><b>{installMode==="simple"?"Installation simple":"Installation Premium"}</b></div><div><small>Routeur</small><b>{selectedInstallRouter.display_name}</b></div><div><small>Modèle / RouterOS</small><b>{selectedInstallRouter.model||"À détecter"} · {selectedInstallRouter.routeros_version||"Version à détecter"}</b></div><div><small>VPN</small><b>{selectedInstallRouter.tunnel_status==="connected"?"Connecté":"Non connecté — connexion requise"}</b></div><div><small>Clients simultanés</small><b>{Number(installClientCount).toLocaleString("fr-FR")}</b></div><div><small>WAN</small><b>{installWanCount==="2"?"Deux liens — mode à définir":"Un lien Internet"}</b></div><div><small>SSID</small><b>{installSsid.trim()}</b></div><div><small>LAN</small><b>{installLanCidr.trim()}</b></div><div><small>DNS</small><b>{installDns.trim()||"À définir"}</b></div></div>
         <div className="management-hint">Étape suivante : diagnostic réel des interfaces, vérification des sous-réseaux existants, sauvegarde RouterOS, génération d'un script adapté et validation explicite avant application. Aucun script n'a été exécuté et aucun paiement n'a été déclenché.</div>
       </div>}
